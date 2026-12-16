@@ -1,0 +1,57 @@
+* {box-sizing:border-box}
+body {
+  --accent:#007a65;
+  margin:auto;
+  width:min(90%,1120px);
+  color:#192123;
+  background:#fafbf9;
+  font:15px/1.5 system-ui,"Noto Sans CJK SC",sans-serif;
+}
+button {cursor:pointer;color:inherit;background:none;padding:0;border:0;font:inherit;text-align:inherit}
+button:focus-visible,a:focus-visible {outline:3px solid #36b39a;outline-offset:3px}
+h1,h2 {margin:0;line-height:1.25;overflow-wrap:anywhere}
+header {display:flex;align-items:center;justify-content:space-between;gap:16px;margin:clamp(38px,8vh,92px) 0 30px;padding-bottom:24px;border-bottom:1px solid #dce2df}
+h1 {font-size:clamp(30px,4vw,46px);letter-spacing:-.04em}
+header span {flex:none;color:#51615e;font-size:14px}
+main {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:36px 24px;padding-bottom:60px}
+article {min-width:0}
+article:only-child {width:min(100%,840px);margin:auto}
+.cover,.cover img {display:block;width:100%;aspect-ratio:16/9;object-fit:contain}
+.cover {position:relative;background:#151a1a;border-radius:12px;overflow:hidden}
+.duration,.start {position:absolute;bottom:12px;color:white;background:#101815db}
+.duration {right:12px;padding:3px 7px;border-radius:5px;font:13px/1.5 monospace}
+.start {left:12px;display:grid;place-items:center;width:40px;height:40px;border-radius:50%}
+.start::after {content:"";border:7px solid transparent;border-left:11px solid white;border-right:0;margin-left:3px}
+.cover:is(:hover,:focus-visible) .start {background:var(--accent)}
+article h2 {margin:14px 0 0;font-size:20px;letter-spacing:-.02em}
+article h2 button {max-width:100%}
+article h2 button:hover {color:var(--accent)}
+.moments {display:flex;flex-wrap:wrap;column-gap:16px;margin-top:5px;color:#52605d}
+.moments button {font-size:14px;min-height:36px;overflow-wrap:anywhere}
+.moments span {margin-right:6px;color:var(--accent);font-variant-numeric:tabular-nums}
+.moments button:hover {text-decoration:underline;text-underline-offset:4px}
+dialog {padding:0;background:#111;color:white;border:0;width:min(96vw,1100px,150vh);border-radius:10px}
+dialog::backdrop {background:#000c}
+.toolbar {display:flex;align-items:center;padding:8px 16px;gap:16px;font-size:13px}
+.toolbar h2 {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px;margin:0 auto 0 0}
+.toolbar a {color:inherit;white-space:nowrap}
+.toolbar button {font-size:26px;min-width:32px;text-align:center}
+.player,.player .video-js,.player video {width:100%;height:auto;aspect-ratio:16/9}
+dialog:has(.portrait:not([hidden])) {width:min(96vw,max(300px,60vh))}
+.portrait,.portrait .video-js,.portrait video {aspect-ratio:3/4}
+.player {position:relative}
+.player video {object-fit:contain}
+.play-status {position:absolute;top:10%;left:50%;transform:translateX(-50%);padding:6px 12px;background:#111d;color:#fff;font:14px/1.5 system-ui;pointer-events:none;z-index:3;text-align:center}
+.play-status:empty {display:none}
+.film-quality {flex:none;color:white;background:#242c36;border:0;font:13px system-ui;cursor:pointer;padding:0 4px}
+.seek-preview {position:absolute;bottom:34px;width:160px;height:90px;transform:translateX(-50%);border-radius:4px;box-shadow:0 1px 8px #000b;pointer-events:none}
+@media (max-width:560px) {
+  .toolbar {gap:6px;padding:6px}
+  .toolbar h2 {font-size:13px}
+  .player .video-js .vjs-remaining-time,.player .video-js .vjs-volume-panel {display:none}
+  .player .video-js .vjs-playback-rate {width:3.4em}
+  .film-quality {font-size:12px;padding:0}
+}
+@media (max-width:380px) {
+  .player .video-js .vjs-picture-in-picture-control {display:none}
+}

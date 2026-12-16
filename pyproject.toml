@@ -1,0 +1,10 @@
+[project]
+name = "videosite"
+description = "Build a static HLS video gallery with MP4 fallback"
+license = "MIT"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+  "playwright==1.66.0",
+  "rangehttpserver==1.4.0",
+]

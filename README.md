@@ -1,0 +1,68 @@
+# videosite
+
+中文 · [English](README.en.md)
+
+用本地 MP4 生成静态视频列表。FFmpeg 生成封面、悬停预览图和 HLS，浏览器用本地打包的 Video.js 播放。无需数据库或常驻 Python 服务。
+
+## 第一次运行
+
+准备 Python 3.11+、uv、带 libx264 的 FFmpeg 和 ffprobe，确保命令在 PATH 中。开发时使用 FFmpeg 9.0.2。在工程根目录运行以下命令。
+
+```sh
+uv run scripts/video.py init
+uv run scripts/sample.py
+uv run scripts/video.py add videos/demo.mp4
+uv run scripts/video.py build
+uv run scripts/video.py preview
+```
+
+打开 [本地预览](http://127.0.0.1:8765/)，按 Ctrl+C 停止。请通过 HTTP 访问，直接双击 HTML 会影响 HLS 请求。示例脚本仅在文件缺失时生成两条 12 秒测试片。使用自己的素材时，跳过 sample.py，把 MP4 放进 videos/ 并用实际路径执行 add。
+
+```sh
+uv run scripts/video.py add "videos/竖屏 静音.mp4" --id portrait --title "竖屏 · 静音"
+uv run scripts/video.py build
+```
+
+## 修改内容
+
+[最小配置](videos.example.json)可以直接用作 videos.json。init 保留已有配置，add 注册工程内的文件。重复添加同一路径会跳过，标题和顺序可以直接编辑。ID 使用小写字母、数字、短横线或下划线，以字母或数字开头，需唯一并避开 Windows 设备名。
+
+- 为单个视频增加 `"chapters": [3, {"time": 8, "title": "细节"}]` 可生成章节按钮，单位为秒。用 `"cover_at": 2` 指定封面时间。
+- 顶层可设置 `backup_url` 指向内容和顺序相同的 HTTPS 站点，省略时隐藏切换链接。`worker_name` 默认为 videosite，`worker_chunk_mib` 可选 1、2、4、8，默认 4。
+- 工具探测视频信息，按高度保留不超过原片的 720p、540p、480p。更小的视频生成单档，奇数高度向下取偶数。支持静音、竖屏和多视频。自动档根据网络和窗口选择清晰度。可手动切档、调倍速和恢复进度。播放器内使用 K 暂停或继续，方向键跳转，M 静音，F 全屏，Esc 关闭。
+- **MP4 回退会公开原文件及其元数据**。请使用自己有权发布的媒体。建议采用浏览器支持的 H.264、可选 AAC 和 faststart。构建不会转码回退文件。
+
+## 构建与恢复
+
+| 命令，前缀为 `uv run scripts/video.py` | 用途 |
+| --- | --- |
+| `doctor` | 检查工具可用性，Node 和 npx 仅用于 Wrangler |
+| `plan` | 查看 BUILD 和 REUSE，缓存键包含源哈希、参数、编码脚本和工具版本 |
+| `build` | 增量编码、校验两站产物、归档并切换 dist |
+| `package` | 用已缓存媒体重新打包，例如仅修改样式后 |
+| `verify` | 对照归档清单校验当前 dist，不检查待构建的源文件 |
+| `rollback VERSION` | 用 .video/releases/ 下的版本目录名恢复本地 dist，配置和源文件保持原样 |
+
+一次运行一个构建任务。预留输入、缓存、两站打包及历史归档的磁盘空间。临时构建失败保留当前版本。若 dist 被修改，先移走并检查自定义文件。若 Windows 占用目录，关闭占用者后重试。更换输出版本后需重启 Wrangler 预览。
+
+## 发布目录
+
+- **GitHub Pages** 上传 `dist/pages/` 的内容，包含完整 MP4。相对链接兼容仓库子路径。用 `preview --prefix /gallery/` 预览。
+- **Cloudflare Workers** 使用 `dist/wrangler.jsonc` 及其引用的 range.js、movies.json 和 workers/。只给 /videos/* 路径启用 Worker，按需读取 MP4 分块。其他资源静态分发。安装 Node.js 和 npm 后运行 `preview --workers`，首次使用 npx 可能需要下载 Wrangler。
+- 可选的独立导出命令为 `uv run scripts/host_build.py pages` 和 `uv run scripts/host_build.py workers`。输出在 .video/host/ 下，自动生成并校验 host-lock.json。切换版本时先移走上次导出。不要上传整个 dist、工程根目录或缓存。
+- 构建同时检查两个目标，Pages 采用 1 GB 预算，Workers 采用 20,000 个文件和单文件 25 MiB 预算。较大的视频库可能超过预算。工具不自动连接账号或部署。
+
+## 本地回归
+
+用上述两条样片构建后，保持预览运行，在另一终端执行。使用已安装的 Chrome，或先运行 `uv run playwright install chromium` 后省略 chrome 参数。
+
+```sh
+uv run scripts/test_release.py
+uv run scripts/check_playback.py chrome
+# 另启 preview --workers 后执行
+uv run scripts/check_range.py http://127.0.0.1:8787/ 4
+```
+
+浏览器脚本通过 SITE_URL 指定其他预览地址，包含路径末尾的斜杠。测试覆盖切档、拖动、预览图、章节、进度恢复和故障回退。仅在大于一个分块的样片上验证跨块读取。
+
+[MIT](LICENSE) 覆盖自有代码。随站点保留 [第三方许可和声明](THIRD_PARTY.md)。

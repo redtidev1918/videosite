@@ -1,0 +1,70 @@
+# videosite
+
+[中文](README.md) · English
+
+Turn local MP4 files into a static gallery. FFmpeg builds HLS renditions, posters and seek thumbnails. The site serves Video.js locally and needs no Python server in production. The included player UI is in Chinese.
+
+## Quick start
+
+Use Python 3.11+, uv and a recent FFmpeg build with libx264 and ffprobe on PATH. Development used FFmpeg 9.0.2. From the project root run
+
+```sh
+uv run scripts/video.py init
+uv run scripts/sample.py
+uv run scripts/video.py add videos/demo.mp4
+uv run scripts/video.py build
+uv run scripts/video.py preview
+```
+
+Open [the local gallery](http://127.0.0.1:8765/) over HTTP. Stop with Ctrl+C. The sample generator creates two 12-second clips and skips existing files. For your own gallery, skip sample.py, put your MP4 files under videos/ and register each path with add.
+
+```sh
+uv run scripts/video.py add "videos/竖屏 静音.mp4" --id portrait --title "Silent portrait"
+uv run scripts/video.py build
+```
+
+## Edit videos.json
+
+Start from the [minimal example](videos.example.json). Running init preserves existing configuration. Repeated add calls skip the same file. Edit titles and order directly. Use unique lowercase IDs matching `[a-z0-9][a-z0-9_-]*`, excluding Windows device names.
+
+- A film can specify `"cover_at": 2` and `"chapters": [3, {"time": 8, "title": "Detail"}]` in seconds.
+- Optionally set a top-level HTTPS `backup_url` for a mirror with the same film order. The default `worker_name` is videosite. Choose 1, 2, 4 or 8 for `worker_chunk_mib` (default 4).
+- The builder probes each input and keeps the 720p, 540p and 480p heights that fit. Smaller clips use one rendition at their own height rounded down to even. Silent and portrait videos work. Adaptive playback considers bandwidth and player size. The player supports manual quality, speed and resume. Use K to pause, arrow keys to seek, M to mute, F for fullscreen and Esc to close.
+- **Fallback publishes the original MP4 including metadata.** Check your rights and remove sensitive information first. Use browser-compatible H.264, optional AAC and faststart for best results. The fallback is copied unchanged.
+
+## Daily use
+
+Prefix each command with `uv run scripts/video.py`.
+
+| Command | Purpose |
+| --- | --- |
+| `doctor` | Check installed tools. Node and npx are only needed for Wrangler. |
+| `plan` | List BUILD or REUSE based on source hashes, settings, encoder code and tool versions. |
+| `build` | Encode missing outputs, validate, archive and activate both sites. |
+| `package` | Repackage existing media after changing the template or CSS. |
+| `verify` | Compare active dist files with their archive manifest. This does not check pending input changes. |
+| `rollback VERSION` | Restore a local release ID from .video/releases/ without changing inputs. |
+
+Run one build at a time. Allow space for staging, cache, both outputs and archives. A failed staging build preserves the active release. Move a modified dist aside before rebuilding. On Windows close any program holding a directory lock and retry. Restart Wrangler after switching versions.
+
+## Static exports
+
+- **GitHub Pages** serves the contents of `dist/pages/`, including complete MP4 files. Relative URLs work under a repository path. Try `preview --prefix /gallery/`.
+- **Cloudflare Workers** uses `dist/wrangler.jsonc` with its range.js, movies.json and workers/ assets. Only /videos/* routes go through the streaming MP4 handler. Run `preview --workers` with Node.js and npm to test locally. npx may download Wrangler on first use.
+- Optionally run `uv run scripts/host_build.py pages` or `uv run scripts/host_build.py workers`. The tool writes and verifies a host-lock.json under .video/host/ automatically. Move the previous export aside when changing versions. Keep source files, archives and the combined dist directory private.
+- Both targets are checked on build. The local budgets are 1 GB for Pages and 20,000 files with at most 25 MiB each for Workers. Large galleries can exceed them. No account connection or automatic deployment is required.
+
+## Local smoke tests
+
+Build the two sample films and keep the preview running. Use an installed Chrome or run `uv run playwright install chromium` and omit the chrome argument.
+
+```sh
+uv run scripts/test_release.py
+uv run scripts/check_playback.py chrome
+# With preview --workers running separately
+uv run scripts/check_range.py http://127.0.0.1:8787/ 4
+```
+
+Set SITE_URL to another preview URL including a trailing slash. The browser checks playback, switching, seeking, thumbnails, chapters, resume and fallback. Cross-block testing requires a file larger than one chunk.
+
+[MIT](LICENSE) for original code. Keep the [third-party notices](THIRD_PARTY.md) with the site.

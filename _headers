@@ -1,0 +1,5 @@
+# Content-addressed media and MP4 parts get immutable caching during packaging.
+/media/player.js
+  Cache-Control: public, max-age=0, must-revalidate
+/media/gallery.css
+  Cache-Control: public, max-age=0, must-revalidate

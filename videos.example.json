@@ -1,0 +1,11 @@
+{
+  "title": "My Video Gallery",
+  "worker_chunk_mib": 4,
+  "films": [
+    {
+      "id": "demo",
+      "title": "Demo Video",
+      "source": "videos/demo.mp4"
+    }
+  ]
+}
