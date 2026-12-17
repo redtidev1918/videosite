@@ -38,16 +38,41 @@ def levels(master):
     return ",".join(sorted(variants, key=int, reverse=True))
 
 
+def route_menu(data):
+    routes = data.get("routes", [])
+    if not isinstance(routes, list):
+        raise ValueError("routes must be a list")
+    if data.get("backup_url"):
+        if routes:
+            raise ValueError("Choose routes or backup_url")
+        routes = [{"name": "备用站", "url": data["backup_url"]}]
+    links = []
+    seen = set()
+    for route in routes:
+        if not isinstance(route, dict):
+            raise ValueError("Each route needs a name and URL")
+        name, base = route.get("name"), route.get("url")
+        if not isinstance(name, str) or not name.strip() or not isinstance(base, str):
+            raise ValueError("Each route needs a name and URL")
+        url = urlsplit(base)
+        if (url.scheme != "https" or not url.hostname or url.username is not None
+                or any(c in base for c in "?#\\") or any(c.isspace() or ord(c) < 32 for c in base)):
+            raise ValueError("Expected an HTTPS site URL without credentials, query or fragment")
+        path = url.path.removesuffix("/index.html").rstrip("/")
+        key = (url.hostname, url.port if url.port is not None else 443, path)
+        if key in seen:
+            raise ValueError("Duplicate route URL")
+        seen.add(key)
+        links.append(f'<a href="{escape(base)}">{escape(name.strip())}</a>')
+    if not links:
+        return ""
+    return ('<details class="routes" hidden><summary>切换线路</summary><div>'
+            + "".join(links) + '</div></details>')
+
+
 def render(data, pages):
     title = escape(str(data.get("title", "Video Gallery")))
-    backup = data.get("backup_url")
-    alternate = ""
-    if backup:
-        url = urlsplit(backup)
-        if (url.scheme != "https" or not url.hostname or url.username is not None
-                or url.query or url.fragment or "\\" in backup or any(c.isspace() for c in backup)):
-            raise ValueError("backup_url must be an HTTPS site URL without credentials, query or fragment")
-        alternate = f'<a href="{escape(backup)}">切换线路</a>'
+    alternate = route_menu(data)
     cards, panels = [], []
     for i, film in enumerate(data["films"]):
         name = escape(str(film["title"]))
@@ -84,6 +109,7 @@ def render(data, pages):
   <header>
     <h1>{title}</h1>
     <span>{len(cards)} 部视频</span>
+    {alternate}
   </header>
   <main>{''.join(cards)}
   </main>

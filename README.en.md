@@ -28,7 +28,17 @@ uv run scripts/video.py build
 Start from the [minimal example](videos.example.json). Running init preserves existing configuration. Repeated add calls skip the same file. Edit titles and order directly. Use unique lowercase IDs matching `[a-z0-9][a-z0-9_-]*`, excluding Windows device names.
 
 - A film can specify `"cover_at": 2` and `"chapters": [3, {"time": 8, "title": "Detail"}]` in seconds.
-- Optionally set a top-level HTTPS `backup_url` for a mirror with the same film order. The default `worker_name` is videosite. Choose 1, 2, 4 or 8 for `worker_chunk_mib` (default 4).
+- Set top-level `routes` for the gallery and player menus. Deploy identical film ordering and routes to each site. Switching in the player preserves the film, position and pause state. The current origin and path are excluded. Alternatively use the legacy `backup_url` alone.
+
+```json
+{"routes": [
+  {"name": "Primary", "url": "https://example.org/gallery/"},
+  {"name": "CDN", "url": "https://cdn.example.org/"},
+  {"name": "Mirror", "url": "https://mirror.example.org/"}
+]}
+```
+
+- The default `worker_name` is videosite. Choose 1, 2, 4 or 8 for `worker_chunk_mib` (default 4).
 - The builder probes each input and keeps the 720p, 540p and 480p heights that fit. Smaller clips use one rendition at their own height rounded down to even. Silent and portrait videos work. Adaptive playback considers bandwidth and player size. The player supports manual quality, speed and resume. Use K to pause, arrow keys to seek, M to mute, F for fullscreen and Esc to close.
 - **Fallback publishes the original MP4 including metadata.** Check your rights and remove sensitive information first. Use browser-compatible H.264, optional AAC and faststart for best results. The fallback is copied unchanged.
 

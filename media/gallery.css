@@ -34,7 +34,16 @@ dialog {padding:0;background:#111;color:white;border:0;width:min(96vw,1100px,150
 dialog::backdrop {background:#000c}
 .toolbar {display:flex;align-items:center;padding:8px 16px;gap:16px;font-size:13px}
 .toolbar h2 {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px;margin:0 auto 0 0}
-.toolbar a {color:inherit;white-space:nowrap}
+header:has(.routes:not([hidden])) {flex-wrap:wrap}
+header > span {margin-left:auto}
+.routes {position:relative;flex:none;font-size:14px}
+.routes summary {cursor:pointer;padding:7px 0;white-space:nowrap}
+.routes div {position:absolute;right:0;top:100%;z-index:10;min-width:150px;width:max-content;max-width:min(68vw,240px);max-height:40vh;overflow:auto;background:white;color:#192123;border:1px solid #dce2df;border-radius:10px;box-shadow:0 6px 18px #0002}
+.routes a,.routes span {display:block;padding:10px 14px;overflow-wrap:anywhere}
+.routes span {color:#51615e;font-size:13px}
+.routes a {color:var(--accent);text-decoration:none}
+.routes a:hover,.routes a:focus-visible {background:#e6f4ef}
+header .routes {margin-left:auto}
 .toolbar button {font-size:26px;min-width:32px;text-align:center}
 .player,.player .video-js,.player video {width:100%;height:auto;aspect-ratio:16/9}
 dialog:has(.portrait:not([hidden])) {width:min(96vw,max(300px,60vh))}

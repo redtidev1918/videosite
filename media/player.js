@@ -1,9 +1,34 @@
 (() => {
   const dialog = document.querySelector('#screen');
   const panels = [...dialog.querySelectorAll('.player')];
-  const line = dialog.querySelector('a');
+  const routes = document.querySelectorAll('.routes');
+  const siteKey = url => url.origin + url.pathname.replace(/\/index\.html$/, '/').replace(/\/$/, '');
+  for (const menu of routes) {
+    for (const link of menu.querySelectorAll('a')) {
+      if (siteKey(link) === siteKey(location)) {
+        const current = document.createElement('span');
+        current.textContent = '当前 · ' + link.textContent;
+        link.parentNode.prepend(current);
+        link.remove();
+      }
+    }
+    menu.hidden = !menu.querySelector('a');
+    menu.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && menu.open) {
+        event.preventDefault();
+        menu.open = false;
+        menu.querySelector('summary').focus();
+      }
+    });
+  }
+  document.addEventListener('click', event => {
+    for (const menu of routes) if (!menu.contains(event.target)) menu.open = false;
+  });
+  dialog.addEventListener('close', () => {
+    for (const menu of routes) menu.open = false;
+  });
+  const lines = [...dialog.querySelectorAll('.routes a')].map(link => [link, link.href]);
   const close = dialog.querySelector('button');
-  const otherSite = line?.href;
   const buttons = document.querySelectorAll('[data-watch]');
   const storage = 'videosite.' + location.pathname + '.';
   const qualityKey = storage + 'quality';
@@ -105,12 +130,13 @@
     dialog.showModal();
 
     function updateLine() {
-      if (!otherSite) return;
-      const url = new URL(otherSite);
-      url.searchParams.set('film', index);
-      url.searchParams.set('t', position.toFixed(2));
-      if (!playing) url.searchParams.set('paused', '1');
-      line.href = url;
+      for (const [line, base] of lines) {
+        const url = new URL(base);
+        url.searchParams.set('film', index);
+        url.searchParams.set('t', position.toFixed(2));
+        if (!playing) url.searchParams.set('paused', '1');
+        line.href = url;
+      }
     }
     updateLine();
     function remember() {
@@ -196,7 +222,7 @@
       if (closed) return;
       clearTimeout(timer);
       if (fallback) {
-        status.textContent = otherSite ? '视频加载失败，请切换线路或重新打开' : '视频加载失败，请稍后重试';
+        status.textContent = lines.length ? '视频加载失败，请切换线路或重新打开' : '视频加载失败，请稍后重试';
         return;
       }
       if (retry) fallback = true;
@@ -285,7 +311,7 @@
       updateLine();
     });
     dialog.onkeydown = event => {
-      if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest('select,input,[role=slider]')) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest('.routes,select,input,[role=slider]')) return;
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         if (video.duration) video.currentTime = Math.min(video.duration, Math.max(0, video.currentTime + (event.key === 'ArrowLeft' ? -5 : 5)));
       } else if (event.key === 'k' || (event.key === ' ' && !event.target.closest('button,a'))) {
