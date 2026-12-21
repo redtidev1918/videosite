@@ -2,18 +2,19 @@
 
 中文 · [English](README.en.md)
 
-用本地 MP4 生成静态视频列表。FFmpeg 生成封面、悬停预览图和 HLS，浏览器用本地打包的 Video.js 播放。无需数据库或常驻 Python 服务。
+用本地 MP4 生成静态视频画廊。FFmpeg 生成双档 WebP 封面、悬停预览雪碧图和 HLS；前端采用 `web/`（Vite + React + Tailwind v4 + Konsta UI 5 + Vaul + Swiper 14 + Artplayer 5 + 按需懒加载 `hls.js` + Workbox PWA），无需数据库或常驻 Python 服务。
 
 访问[在线文档](https://redtidev1918.github.io/videosite/)。
 
 ## 第一次运行
 
-准备 Python 3.11+、uv、带 libx264 的 FFmpeg 和 ffprobe，确保命令在 PATH 中。开发时使用 FFmpeg 9.0.2。在工程根目录运行以下命令。
+准备 Python 3.11+、uv、Node.js 20+（用于构建 `web/` 前端静态资源）、带 libx264 与 libwebp 的 FFmpeg 和 ffprobe，确保命令在 PATH 中。开发时使用 FFmpeg 9.0.2。在工程根目录运行以下命令。
 
 ```sh
+cd web && npm install && cd ..
 uv run scripts/video.py init
 uv run scripts/sample.py
-uv run scripts/video.py add videos/demo.mp4
+uv run scripts/video.py add videos/demo.mp4 --faststart
 uv run scripts/video.py build
 uv run scripts/video.py preview
 ```
@@ -52,10 +53,11 @@ uv run scripts/video.py build
 
 | 命令，前缀为 `uv run scripts/video.py` | 用途 |
 | --- | --- |
-| `doctor` | 检查工具可用性，Node 和 npx 仅用于 Wrangler |
+| `doctor` | 检查工具与 `web/node_modules` 可用性 |
+| `build-ui` | 强制重新执行 `web/` Vite 前端构建 |
 | `plan` | 查看 BUILD 和 REUSE，缓存键包含源哈希、参数、编码脚本和工具版本 |
-| `build` | 增量编码、校验两站产物、归档并切换 dist |
-| `package` | 用已缓存媒体重新打包，例如仅修改样式后 |
+| `build` | 增量编码、构建前端、校验两站产物、归档并切换 dist |
+| `package` | 用已缓存媒体与增量构建的前端重新打包 |
 | `verify` | 对照归档清单校验当前 dist，不检查待构建的源文件 |
 | `rollback VERSION` | 用 .video/releases/ 下的版本目录名恢复本地 dist，配置和源文件保持原样 |
 

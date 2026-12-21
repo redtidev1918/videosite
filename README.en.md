@@ -2,18 +2,19 @@
 
 [中文](README.md) · English
 
-Turn local MP4 files into a static gallery. FFmpeg builds HLS renditions, posters and seek thumbnails. The site serves Video.js locally and needs no Python server in production. The included player UI is in Chinese.
+Turn local MP4 files into a static video gallery. FFmpeg builds HLS renditions, dual-tier WebP posters and seek thumbnails. The frontend (`web/`) uses Vite, React, Tailwind CSS v4, Konsta UI 5, Vaul, Swiper 14, Artplayer 5, lazy-loaded `hls.js`, and Workbox PWA — requiring no Python server in production. The included UI is in Chinese.
 
 Read the [documentation site](https://redtidev1918.github.io/videosite/en/).
 
 ## Quick start
 
-Use Python 3.11+, uv and a recent FFmpeg build with libx264 and ffprobe on PATH. Development used FFmpeg 9.0.2. From the project root run
+Use Python 3.11+, uv, Node.js 20+ (to build the static frontend in `web/`), and a recent FFmpeg build with libx264, libwebp and ffprobe on PATH. Development used FFmpeg 9.0.2. From the project root run
 
 ```sh
+cd web && npm install && cd ..
 uv run scripts/video.py init
 uv run scripts/sample.py
-uv run scripts/video.py add videos/demo.mp4
+uv run scripts/video.py add videos/demo.mp4 --faststart
 uv run scripts/video.py build
 uv run scripts/video.py preview
 ```
@@ -54,10 +55,11 @@ Prefix each command with `uv run scripts/video.py`.
 
 | Command | Purpose |
 | --- | --- |
-| `doctor` | Check installed tools. Node and npx are only needed for Wrangler. |
+| `doctor` | Check installed tools and `web/node_modules`. |
+| `build-ui` | Force a fresh Vite build of `web/`. |
 | `plan` | List BUILD or REUSE based on source hashes, settings, encoder code and tool versions. |
-| `build` | Encode missing outputs, validate, archive and activate both sites. |
-| `package` | Repackage existing media after changing the template or CSS. |
+| `build` | Encode missing outputs, build UI, validate, archive and activate both sites. |
+| `package` | Repackage existing media (auto-rebuilding `web/` if changed). |
 | `verify` | Compare active dist files with their archive manifest. This does not check pending input changes. |
 | `rollback VERSION` | Restore a local release ID from .video/releases/ without changing inputs. |
 

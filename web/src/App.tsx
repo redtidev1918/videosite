@@ -10,7 +10,7 @@ import {
   Segmented,
   SegmentedButton,
 } from 'konsta/react';
-import { Film, Layers, Globe, Search, X } from 'lucide-react';
+import { Film, Layers, Globe, Search, X, LayoutGrid, GalleryHorizontalEnd, ChevronRight } from 'lucide-react';
 import type { GalleryData } from './types';
 import { siteKey } from './lib/format';
 import { warmPlayerBundle } from './lib/playerLoader';
@@ -60,6 +60,7 @@ export const App: React.FC<AppProps> = ({ data }) => {
 
   const [activeCollection, setActiveCollection] = useState<string>(readHashCollection);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [viewMode, setViewMode] = useState<'shelf' | 'grid'>(() => (hasCollections ? 'shelf' : 'grid'));
   const [mobileSearchOpen, setMobileSearchOpen] = useState<boolean>(false);
   const [mobileSheet, setMobileSheet] = useState<'collections' | 'routes' | null>(null);
   const [activeTab, setActiveTab] = useState<'home' | 'collections' | 'routes'>('home');
@@ -156,6 +157,23 @@ export const App: React.FC<AppProps> = ({ data }) => {
 
   const visibleCount = useMemo(() => visibleMap.filter(Boolean).length, [visibleMap]);
   const isFiltered = Boolean(activeCollection || normalizedQuery);
+  const showShelves = hasCollections && !isFiltered && viewMode === 'shelf';
+
+  const shelfGroups = useMemo(() => {
+    if (!showShelves) return [];
+    const groups: Array<{ key: string; label: string; items: Array<{ film: typeof data.films[number]; index: number }> }> = [];
+    for (const [key, label] of Object.entries(data.collections)) {
+      const items = data.films
+        .map((film, index) => ({ film, index }))
+        .filter(({ film }) => film.collection === key);
+      if (items.length) groups.push({ key, label, items });
+    }
+    const ungrouped = data.films
+      .map((film, index) => ({ film, index }))
+      .filter(({ film }) => !film.collection || !data.collections[film.collection]);
+    if (ungrouped.length) groups.push({ key: '', label: '更多视频', items: ungrouped });
+    return groups;
+  }, [showShelves, data]);
 
   return (
     <KonstaApp theme="ios" safeAreas className="k-ios-app">
@@ -214,14 +232,14 @@ export const App: React.FC<AppProps> = ({ data }) => {
               hidden={isFiltered}
             />
 
-            {/* Konsta UI v5 iOS 26 Segmented Collection Switcher */}
+            {/* Konsta UI v5 iOS 26 Segmented Collection Switcher + Shelf/Grid Toggle */}
             {hasCollections && (
               <div className="mb-5 md:mb-6 flex items-center justify-between gap-3 flex-wrap">
                 <div className="w-full sm:w-auto max-w-full overflow-x-auto no-scrollbar">
                   <Segmented
                     strong
                     rounded
-                    className="collections !w-auto min-w-[240px] max-w-full bg-black/[0.06] backdrop-blur-md"
+                    className="collections !w-auto min-w-[240px] max-w-full bg-black/[0.055]"
                   >
                     {usedCollections.map((col) => (
                       <SegmentedButton
@@ -235,11 +253,47 @@ export const App: React.FC<AppProps> = ({ data }) => {
                     ))}
                   </Segmented>
                 </div>
-                <span className="hidden sm:inline text-[13px] text-[#6e6e73] tabular-nums">
-                  {isFiltered
-                    ? `显示 ${visibleCount} / ${data.films.length} 部`
-                    : `共 ${data.films.length} 部作品`}
-                </span>
+                <div className="flex items-center gap-2.5 ml-auto">
+                  <span className="hidden sm:inline text-[13px] text-[#6e6e73] tabular-nums">
+                    {isFiltered
+                      ? `显示 ${visibleCount} / ${data.films.length} 部`
+                      : `共 ${data.films.length} 部作品`}
+                  </span>
+                  {!isFiltered && (
+                    <div
+                      role="group"
+                      aria-label="布局视图"
+                      className="inline-flex items-center p-0.5 rounded-full bg-black/[0.055] border border-black/[0.04]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setViewMode('shelf')}
+                        aria-pressed={viewMode === 'shelf'}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[12px] font-medium border-0 cursor-pointer transition-all ${
+                          viewMode === 'shelf'
+                            ? 'bg-white text-[#1d1d1f] shadow-[0_1px_4px_rgba(0,0,0,0.08)]'
+                            : 'bg-transparent text-[#6e6e73] hover:text-[#1d1d1f]'
+                        }`}
+                      >
+                        <GalleryHorizontalEnd className="w-3.5 h-3.5" />
+                        <span>书架</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setViewMode('grid')}
+                        aria-pressed={viewMode === 'grid'}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[12px] font-medium border-0 cursor-pointer transition-all ${
+                          viewMode === 'grid'
+                            ? 'bg-white text-[#1d1d1f] shadow-[0_1px_4px_rgba(0,0,0,0.08)]'
+                            : 'bg-transparent text-[#6e6e73] hover:text-[#1d1d1f]'
+                        }`}
+                      >
+                        <LayoutGrid className="w-3.5 h-3.5" />
+                        <span>网格</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
@@ -265,21 +319,64 @@ export const App: React.FC<AppProps> = ({ data }) => {
               </div>
             )}
 
-            {/* Video Card Grid */}
-            <main className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 lg:gap-6">
-              {data.films.map((film, idx) => (
-                <VideoCard
-                  key={film.id}
-                  film={film}
-                  index={idx}
-                  collectionLabel={film.collection ? data.collections[film.collection] || '' : ''}
-                  hidden={!visibleMap[idx]}
-                  onWatch={handleWatch}
-                  onWarm={warmPlayerBundle}
-                  onSelectCollection={selectCollection}
-                />
-              ))}
-            </main>
+            {/* Editorial Horizontal Snap Shelves OR Responsive Card Grid */}
+            {showShelves ? (
+              <main className="space-y-8">
+                {shelfGroups.map((group) => (
+                  <section key={group.key || '__ungrouped'} className="shelf-section">
+                    <div className="flex items-baseline justify-between gap-3 mb-3.5">
+                      <div className="flex items-baseline gap-2.5 min-w-0">
+                        <h3 className="m-0 text-[20px] sm:text-[22px] font-bold tracking-[-0.02em] text-[#1d1d1f] truncate">
+                          {group.label}
+                        </h3>
+                        <span className="text-[12px] text-[#86868b] tabular-nums shrink-0">
+                          {group.items.length} 部
+                        </span>
+                      </div>
+                      {group.key && (
+                        <button
+                          type="button"
+                          onClick={() => selectCollection(group.key)}
+                          className="inline-flex items-center gap-0.5 text-[13px] font-medium text-[#5b52d6] hover:text-[#3f35a3] bg-transparent border-0 p-0 cursor-pointer shrink-0"
+                        >
+                          <span>查看全部</span>
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                    <div className="shelf-track grid grid-flow-col auto-cols-[78vw] sm:auto-cols-[310px] lg:auto-cols-[356px] gap-4 sm:gap-5 overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
+                      {group.items.map(({ film, index }) => (
+                        <VideoCard
+                          key={film.id}
+                          film={film}
+                          index={index}
+                          collectionLabel={film.collection ? data.collections[film.collection] || '' : ''}
+                          hidden={false}
+                          onWatch={handleWatch}
+                          onWarm={warmPlayerBundle}
+                          onSelectCollection={selectCollection}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </main>
+            ) : (
+              <main className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 lg:gap-6">
+                {data.films.map((film, idx) => (
+                  <VideoCard
+                    key={film.id}
+                    film={film}
+                    index={idx}
+                    collectionLabel={film.collection ? data.collections[film.collection] || '' : ''}
+                    hidden={!visibleMap[idx]}
+                    onWatch={handleWatch}
+                    onWarm={warmPlayerBundle}
+                    onSelectCollection={selectCollection}
+                  />
+                ))}
+              </main>
+            )}
 
             {visibleCount === 0 && data.films.length > 0 && (
               <div

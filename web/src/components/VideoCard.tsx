@@ -30,7 +30,7 @@ export const VideoCard: React.FC<VideoCardProps> = ({
     <article
       data-collection={film.collection}
       hidden={hidden}
-      className="video-card group flex flex-col rounded-[18px] bg-white/85 backdrop-blur-md border border-black/[0.06] p-2.5 sm:p-3 shadow-[0_2px_10px_rgba(15,18,32,0.04)] hover:shadow-[0_14px_34px_rgba(15,18,32,0.10)] hover:-translate-y-0.5 transition-all duration-300 ease-[cubic-bezier(.32,.72,0,1)]"
+      className="video-card snap-start group flex flex-col rounded-[16px] bg-white border border-black/[0.06] p-2.5 sm:p-3 shadow-[0_1px_4px_rgba(15,18,32,0.04)] hover:shadow-[0_12px_30px_rgba(15,18,32,0.09)] hover:-translate-y-0.5 transition-all duration-300 ease-[cubic-bezier(.32,.72,0,1)]"
     >
       <button
         type="button"
