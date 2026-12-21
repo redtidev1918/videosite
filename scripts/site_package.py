@@ -145,6 +145,30 @@ def activate(release):
     print("Local release",release)
 
 
+def retain_hls(pages, release_ids):
+    """Keep selected published media trees available to older open pages."""
+    require(isinstance(release_ids, list), "retain_hls_from must be a list of release IDs")
+    for release in release_ids:
+        require(isinstance(release, str) and re.fullmatch(r"[0-9a-f]{16}", release),
+                "Invalid retained release ID")
+        archive = ARCHIVE/release
+        manifest = read(archive/"manifest.json")
+        require(manifest and key(manifest)[:16]==release, f"Missing or invalid archive: {release}")
+        media = {name: digest for name, digest in manifest.items()
+                 if name.startswith("pages/media/abr-")}
+        require(media, f"No HLS assets in archive: {release}")
+        for name, digest in media.items():
+            path = public(name)
+            source = archive/"bundle"/path
+            require(source.is_file() and sha(source)==digest, f"Invalid retained asset: {name}")
+            dest = pages/path.relative_to("pages")
+            if dest.exists():
+                require(sha(dest)==digest, f"Conflicting retained asset: {name}")
+            else:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source, dest)
+
+
 def package(verify=False):
     data=config()
     WORK.mkdir(exist_ok=True)
@@ -158,7 +182,11 @@ def package(verify=False):
             shutil.copyfile(name,dest)
         for v in data["films"]:
             assemble(data,v,pages)
-        (pages/"index.html").write_text(render(data,pages),"utf8",newline="\n")
+        retain_hls(pages, data.get("retain_hls_from", []))
+        html = render(data, pages)
+        for asset in ("media/player.js", "media/gallery.css"):
+            html = html.replace(f'"{asset}"', f'"{asset}?v={sha(pages/asset)[:12]}"')
+        (pages/"index.html").write_text(html,"utf8",newline="\n")
         duplicate(pages,stage/"workers",skip_mp4=True)
         chunk=data.get("worker_chunk_mib",4)
         require(type(chunk) is int and chunk in (1,2,4,8),"Invalid worker_chunk_mib")

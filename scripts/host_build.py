@@ -8,6 +8,17 @@ from media_build import WORK, read, require, write
 from site_package import ARCHIVE, DIST, duplicate, files, limits, validate_dist
 
 
+def verify_export(dest):
+    """Verify a copied export using its bundled lock, without the local archive."""
+    lock = read(dest/"host-lock.json")
+    require(isinstance(lock, dict) and isinstance(lock.get("files"), dict),
+            "Missing or invalid host-lock.json")
+    actual = files(dest)
+    actual.pop("host-lock.json", None)
+    require(actual==lock["files"], "Export differs from host lock")
+    print("Verified export", lock["release"], dest)
+
+
 def export(target):
     require(target in ("pages","workers"),"Unknown host")
     release = validate_dist()
@@ -40,5 +51,12 @@ def export(target):
 
 if __name__=="__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("target",choices=("pages","workers"))
-    export(parser.parse_args().target)
+    parser.add_argument("target", nargs="?", choices=("pages", "workers"))
+    parser.add_argument("--verify", type=Path, metavar="BUNDLE")
+    args = parser.parse_args()
+    if bool(args.target) == bool(args.verify):
+        parser.error("Provide one target or --verify BUNDLE")
+    if args.verify:
+        verify_export(args.verify)
+    else:
+        export(args.target)

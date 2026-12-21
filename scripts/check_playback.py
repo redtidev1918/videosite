@@ -22,9 +22,9 @@ def check(browser, mode):
     page.goto(URL)
     assert not any(p.endswith((".ts",".mp4",".m3u8")) for p in requests)
 
-    def wait(expr):
+    def wait(expr, timeout=None):
         try:
-            page.wait_for_function(f"() => {{const v={VIDEO}; return v && !v.seeking && ({expr})}}")
+            page.wait_for_function(f"() => {{const v={VIDEO}; return v && !v.seeking && ({expr})}}", timeout=timeout)
         except Exception:
             print(expr, page.evaluate(f"""()=>{{const v={VIDEO};return [
                 v.currentTime,v.videoHeight,v.paused,v.readyState,v.error?.message,
@@ -95,6 +95,29 @@ def check(browser, mode):
             wait(f"v.currentTime>={t}-.05 && v.currentTime<{t}+2 && !v.paused && v.readyState>=2")
             close()
             print("chapter", t, "OK", flush=True)
+        for i, variants in enumerate(levels):
+            if len(variants) < 2:
+                continue
+            page.locator(f'[data-watch="{i}"]').first.click()
+            wait("!v.paused && v.readyState>=2 && v.currentTime>.1")
+            page.evaluate(f"{VIDEO}.pause()")
+            wait("v.paused")
+            t = page.evaluate(f"{VIDEO}.currentTime")
+            failed_segments = []
+
+            def fail_segment(route):
+                failed_segments.append(route.request.url)
+                route.fulfill(status=503)
+
+            page.route("**/*.ts", fail_segment)
+            height = page.evaluate(f"{VIDEO}.videoHeight")
+            next_level = next(level for level in variants if int(level) != height)
+            page.select_option("select.film-quality", next_level)
+            wait(f"v.currentSrc.includes('.mp4') && v.paused && v.readyState>=2 && Math.abs(v.currentTime-{t})<.3", timeout=40000)
+            assert failed_segments
+            close()
+            page.unroute("**/*.ts", fail_segment)
+            print("segment failure recovery", i, "OK", flush=True)
     page.close()
 
 

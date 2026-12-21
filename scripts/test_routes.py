@@ -25,7 +25,9 @@ def test():
     root = Path("dist/pages")
     data = config()
     data.pop("backup_url", None)
-    html = render(dict(data, routes=routes), root)
+    data["films"][0]["collection"] = "sample"
+    data.update(routes=routes, collections={"sample": "Sample"})
+    reordered = dict(data, films=list(reversed(data["films"])))
 
     def serve(route):
         url = route.request.url
@@ -34,7 +36,7 @@ def test():
             return route.abort()
         path = unquote(urlsplit(url).path[len(urlsplit(base).path):])
         if path in ("", "index.html"):
-            return route.fulfill(body=html, content_type="text/html")
+            return route.fulfill(body=render(reordered if base == sites[2] else data, root), content_type="text/html")
         src = Path(path) if path in ("media/player.js", "media/gallery.css") else root / path
         if not src.resolve().is_relative_to(root.resolve()) and path not in ("media/player.js", "media/gallery.css"):
             return route.abort()
@@ -44,18 +46,19 @@ def test():
         browser = pw.chromium.launch(channel=sys.argv[1] if len(sys.argv) > 1 else "chrome")
         page = browser.new_page(viewport={"width": 375, "height": 750})
         page.route("**/*", serve)
-        page.goto(sites[0] + "index.html?film=0&t=3&paused=1")
+        page.goto(sites[0] + "index.html?film=0&t=3&paused=1#sample")
         for i, site in enumerate(sites):
             targets = set(sites) - {site}
-            assert set(page.locator("header a").evaluate_all("ls=>ls.map(l=>l.href)")) == targets
+            assert set(page.locator("header a").evaluate_all("ls=>ls.map(l=>l.href)")) == {target + "#sample" for target in targets}
+            assert page.locator("article:visible").count() == 1
             page.wait_for_function("""() => {
                 const v = document.querySelector('.player:not([hidden]) video');
-                return v && v.paused && Math.abs(v.currentTime - 3) < 0.1 && v.readyState >= 2;
+                return v && v.closest(".player").dataset.collection === "sample" && v.paused && Math.abs(v.currentTime - 3) < 0.1 && v.readyState >= 2;
             }""")
             page.click("dialog summary")
             links = page.locator("dialog .routes a")
             assert set(links.evaluate_all("ls=>ls.map(l=>l.href)")) == {
-                target + "?film=0&t=3.00&paused=1" for target in targets}
+                target + f"?film={len(data['films']) - 1 if i == 2 else 0}&video={data['films'][0]['id']}&t=3.00&paused=1#sample" for target in targets}
             if i + 1 < len(sites):
                 page.click(f'dialog a[href^="{sites[i + 1]}"]')
             else:

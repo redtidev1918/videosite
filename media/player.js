@@ -30,6 +30,20 @@
   const lines = [...dialog.querySelectorAll('.routes a')].map(link => [link, link.href]);
   const close = dialog.querySelector('button');
   const buttons = document.querySelectorAll('[data-watch]');
+  const collectionLinks = [...document.querySelectorAll('.collections a')];
+  const articles = [...document.querySelectorAll('article[data-collection]')];
+  function showCollection() {
+    const selected = collectionLinks.find(link => link.hash === location.hash);
+    const hash = selected?.hash || '';
+    for (const article of articles) article.hidden = !!hash && article.dataset.collection !== hash.slice(1);
+    for (const link of collectionLinks) {
+      if (link.hash === hash) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
+    }
+    for (const link of document.querySelectorAll('header .routes a')) link.hash = hash;
+  }
+  window.addEventListener('hashchange', showCollection);
+  showCollection();
   const storage = 'videosite.' + location.pathname + '.';
   const qualityKey = storage + 'quality';
   const hls = 'application/x-mpegURL';
@@ -133,6 +147,8 @@
       for (const [line, base] of lines) {
         const url = new URL(base);
         url.searchParams.set('film', index);
+        url.searchParams.set('video', panel.dataset.film);
+        url.hash = panel.dataset.collection;
         url.searchParams.set('t', position.toFixed(2));
         if (!playing) url.searchParams.set('paused', '1');
         line.href = url;
@@ -215,7 +231,7 @@
 
     function watchdog() {
       clearTimeout(timer);
-      if (playing) timer = setTimeout(recover, 15000);
+      if (playing || pending) timer = setTimeout(recover, 15000);
     }
 
     function recover() {
@@ -296,7 +312,12 @@
       status.textContent = '正在缓冲…';
       watchdog();
     });
-    on('canplay', () => { if (video.paused) status.textContent = ''; });
+    on('canplay', () => {
+      if (!playing && !pending) {
+        clearTimeout(timer);
+        status.textContent = '';
+      }
+    });
     on('pause', () => {
       if (pending || video.error) return;
       playing = false;
@@ -339,10 +360,15 @@
     }, {timeout: 1200}), {once:true});
   }
   const params = new URLSearchParams(location.search);
-  const film = params.get('film');
-  if (/^\d+$/.test(film) && Number(film) < panels.length) {
+  const legacy = params.get('film');
+  const film = params.has('video')
+    ? panels.findIndex(panel => panel.dataset.film === params.get('video'))
+    : /^\d+$/.test(legacy) ? Number(legacy) : -1;
+  if (film >= 0 && film < panels.length) {
     const time = Number(params.get('t'));
-    openFilm(Number(film), Number.isFinite(time) ? Math.max(0, time) : 0, params.has('paused'));
-    history.replaceState(null, '', location.pathname + location.hash);
+    openFilm(film, Number.isFinite(time) ? Math.max(0, time) : 0, params.has('paused'));
+    for (const key of ['film', 'video', 't', 'paused']) params.delete(key);
+    const query = params.toString();
+    history.replaceState(null, '', location.pathname + (query ? '?' + query : '') + location.hash);
   }
 })();

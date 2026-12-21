@@ -70,18 +70,41 @@ def route_menu(data):
             + "".join(links) + '</div></details>')
 
 
+def credits_footer(credits):
+    if not isinstance(credits, list) or any(not isinstance(text, str) or not text.strip() for text in credits):
+        raise ValueError("credits must be a list of nonempty strings")
+    if not credits:
+        return ""
+    entries = "".join(f"<p>{escape(text)}</p>" for text in credits)
+    return f'<footer class="credits"><h2>致谢 / Credits</h2>{entries}</footer>'
+
+
 def render(data, pages):
     title = escape(str(data.get("title", "Video Gallery")))
     alternate = route_menu(data)
+    credits = credits_footer(data.get("credits", []))
+    collections = data.get("collections", {})
+    if not isinstance(collections, dict) or any(
+        not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", key) or not isinstance(label, str) or not label.strip()
+        for key, label in collections.items()
+    ):
+        raise ValueError("collections must map lowercase IDs to nonempty titles")
     cards, panels = [], []
+    used = set()
     for i, film in enumerate(data["films"]):
         name = escape(str(film["title"]))
         poster = escape(film["poster"])
         playlist = f'media/{data["release"]}/{film["id"]}/index.m3u8'
         heights = levels(pages / playlist)
         orientation = " portrait" if film["aspect"] < 1 else ""
+        group = film.get("collection", "")
+        if not isinstance(group, str) or (group and group not in collections):
+            raise ValueError(f"Unknown collection for {film['id']}")
+        used.add(group)
+        group_link = (f'<a class="collection-link" href="#{group}">{escape(collections[group])}</a>'
+                      if group else "")
         cards.append(f"""
-    <article>
+    <article data-collection="{group}">
       <button class="cover" data-watch="{i}" aria-label="播放 {name}">
         <img src="{poster}" loading="lazy" alt="">
         <span class="start" aria-hidden="true"></span>
@@ -89,13 +112,19 @@ def render(data, pages):
       </button>
       <h2><button data-watch="{i}">{name}</button></h2>
       {moments(i, film)}
+      {group_link}
     </article>""")
         panels.append(f"""
-    <div class="player{orientation}" data-title="{name}" hidden>
+    <div class="player{orientation}" data-title="{name}" data-film="{escape(film["id"])}" data-collection="{group}" hidden>
       <video class="video-js vjs-big-play-centered" preload="none" playsinline
              poster="{poster}" data-playlist="{escape(playlist)}" data-levels="{heights}"
              data-step="{int(film["step"])}" data-mp4="{escape(film["mp4"])}"></video>
     </div>""")
+    collection_nav = ""
+    if used & collections.keys():
+        links = ['<a href="#">全部</a>']
+        links.extend(f'<a href="#{key}">{escape(label)}</a>' for key, label in collections.items() if key in used)
+        collection_nav = '<nav class="collections" aria-label="作品分组">' + "".join(links) + '</nav>'
     return f"""<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -111,8 +140,10 @@ def render(data, pages):
     <span>{len(cards)} 部视频</span>
     {alternate}
   </header>
+  {collection_nav}
   <main>{''.join(cards)}
   </main>
+  {credits}
   <dialog id="screen" aria-labelledby="film-title">
     <div class="toolbar">
       <h2 id="film-title"></h2>
