@@ -33,22 +33,21 @@ export const MobileSheets: React.FC<MobileSheetsProps> = ({
       shouldScaleBackground
     >
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-[50] bg-black/35 backdrop-blur-[4px]" />
+        <Drawer.Overlay className="fixed inset-0 z-[50] bg-black/45 backdrop-blur-[4px]" />
         <Drawer.Content
           aria-describedby={undefined}
           className="fixed bottom-0 left-0 right-0 z-[60] outline-none flex flex-col max-h-[82dvh] rounded-t-[28px] lg-glass-sheet pb-[max(16px,env(safe-area-inset-bottom))]"
         >
-          {/* iOS Grabber Pill */}
           <div className="pt-3 pb-2 flex justify-center shrink-0">
-            <div className="w-10 h-1.5 rounded-full bg-black/20" />
+            <div className="w-10 h-1.5 rounded-full bg-[var(--vs-border-strong)]" />
           </div>
 
-          <div className="px-5 pb-3 flex items-center justify-between border-b border-black/[0.06] shrink-0">
-            <Drawer.Title className="m-0 text-[18px] font-bold tracking-[-0.02em] text-[#1d1d1f] flex items-center gap-2">
+          <div className="px-5 pb-3 flex items-center justify-between border-b border-[var(--vs-border)] shrink-0">
+            <Drawer.Title className="m-0 text-[17px] font-semibold tracking-[-0.02em] text-[var(--vs-ink)] flex items-center gap-2">
               {mode === 'collections' ? (
-                <Layers className="w-4.5 h-4.5 text-[#5b52d6]" />
+                <Layers className="w-4.5 h-4.5 text-[var(--vs-accent)]" />
               ) : (
-                <Globe className="w-4.5 h-4.5 text-[#5b52d6]" />
+                <Globe className="w-4.5 h-4.5 text-[var(--vs-accent)]" />
               )}
               <span>{title}</span>
             </Drawer.Title>
@@ -56,7 +55,7 @@ export const MobileSheets: React.FC<MobileSheetsProps> = ({
               type="button"
               onClick={onClose}
               aria-label="关闭"
-              className="w-8 h-8 rounded-full bg-black/[0.07] hover:bg-black/[0.12] flex items-center justify-center text-[#3a3a3c] border-0 cursor-pointer"
+              className="w-8 h-8 rounded-full vs-icon-btn flex items-center justify-center cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -74,16 +73,16 @@ export const MobileSheets: React.FC<MobileSheetsProps> = ({
                       onSelectCollection(item.key);
                       onClose();
                     }}
-                    className={`w-full flex items-center justify-between px-4 py-3.5 rounded-[16px] text-left transition-all border cursor-pointer ${
+                    className={`w-full flex items-center justify-between px-4 py-3.5 rounded-[14px] text-left transition-all border cursor-pointer ${
                       isActive
-                        ? 'bg-[#5b52d6]/12 border-[#5b52d6]/30 text-[#3f35a3] font-semibold'
-                        : 'bg-white/75 border-black/[0.05] text-[#1d1d1f] hover:bg-white'
+                        ? 'bg-[var(--vs-accent-soft)] border-[var(--vs-accent)]/35 text-[var(--vs-accent-ink)] font-semibold'
+                        : 'bg-[var(--vs-surface)] border-[var(--vs-border)] text-[var(--vs-ink)] hover:border-[var(--vs-border-strong)]'
                     }`}
                   >
                     <span className="text-[15px]">{item.label}</span>
                     <span className="inline-flex items-center gap-2">
-                      <span className="text-[12px] text-[#6e6e73] tabular-nums">{item.count} 部</span>
-                      {isActive && <Check className="w-4 h-4 text-[#5b52d6]" />}
+                      <span className="text-[12px] text-[var(--vs-ink-3)] tabular-nums">{item.count} 部</span>
+                      {isActive && <Check className="w-4 h-4 text-[var(--vs-accent)]" />}
                     </span>
                   </button>
                 );
@@ -97,10 +96,10 @@ export const MobileSheets: React.FC<MobileSheetsProps> = ({
                   return (
                     <div
                       key={route.url}
-                      className="w-full flex items-center justify-between px-4 py-3.5 rounded-[16px] bg-[#5b52d6]/10 border border-[#5b52d6]/25 text-[#3f35a3] font-semibold"
+                      className="w-full flex items-center justify-between px-4 py-3.5 rounded-[14px] bg-[var(--vs-accent-soft)] border border-[var(--vs-accent)]/30 text-[var(--vs-accent-ink)] font-semibold"
                     >
                       <span className="text-[15px]">当前 · {route.name.trim()}</span>
-                      <Check className="w-4 h-4 text-[#5b52d6]" />
+                      <Check className="w-4 h-4 text-[var(--vs-accent)]" />
                     </div>
                   );
                 }
@@ -108,10 +107,10 @@ export const MobileSheets: React.FC<MobileSheetsProps> = ({
                   <a
                     key={route.url}
                     href={href}
-                    className="w-full flex items-center justify-between px-4 py-3.5 rounded-[16px] bg-white/80 border border-black/[0.05] text-[#1d1d1f] font-medium no-underline hover:bg-white transition-colors"
+                    className="w-full flex items-center justify-between px-4 py-3.5 rounded-[14px] bg-[var(--vs-surface)] border border-[var(--vs-border)] text-[var(--vs-ink)] font-medium no-underline hover:border-[var(--vs-border-strong)] transition-colors"
                   >
                     <span className="text-[15px]">{route.name.trim()}</span>
-                    <span className="text-[12px] text-[#5b52d6]">切换 →</span>
+                    <span className="text-[12px] text-[var(--vs-accent)]">切换 →</span>
                   </a>
                 );
               })}

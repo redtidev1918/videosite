@@ -133,11 +133,14 @@ def render(data, pages):
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#f5f6f8">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="light dark">
+  <meta name="darkreader-lock">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f5f7">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0c10">
   <title>{title}</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%235b52d6'/%3E%3Cpath d='M25 20v24l20-12z' fill='%23fff'/%3E%3C/svg%3E">
   <link rel="manifest" href="manifest.webmanifest">
+  <script>(function(){{try{{var t=localStorage.getItem("videosite.theme");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;if(t==="dark")document.documentElement.classList.add("dark");}}catch(e){{}}}})();</script>
   <link rel="stylesheet" href="media/app/app.css">
   <script id="videosite-data" type="application/json">{payload_json}</script>
   <script type="module" src="media/app/app.js"></script>

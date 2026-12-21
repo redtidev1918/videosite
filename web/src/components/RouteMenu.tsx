@@ -13,7 +13,6 @@ interface RouteMenuProps {
     paused: boolean;
   };
   variant?: 'light' | 'dark';
-  openSignal?: number;
 }
 
 export const RouteMenu: React.FC<RouteMenuProps> = ({
@@ -56,29 +55,29 @@ export const RouteMenu: React.FC<RouteMenuProps> = ({
       }}
     >
       <summary
-        className={`list-none cursor-pointer inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium select-none transition-all ${
+        className={`list-none cursor-pointer inline-flex items-center gap-1.5 h-9 rounded-full px-3.5 text-[13px] font-medium select-none whitespace-nowrap ${
           isDark
             ? 'lg-glass-dark text-white/95 hover:bg-white/18'
-            : 'lg-glass-pill text-[#1d1d1f] hover:bg-white/90'
+            : 'lg-glass-pill'
         }`}
       >
-        <Globe className="w-3.5 h-3.5 opacity-80 shrink-0" />
+        <Globe className="w-3.5 h-3.5 opacity-75 shrink-0" />
         <span>切换线路</span>
-        <ChevronDown className="w-3.5 h-3.5 opacity-70 shrink-0 routes-chevron transition-transform duration-200" />
+        <ChevronDown className="w-3.5 h-3.5 opacity-65 shrink-0 routes-chevron transition-transform duration-200" />
       </summary>
       <div
-        className={`routes-popover absolute right-0 top-[calc(100%+8px)] min-w-[168px] p-1.5 rounded-2xl flex flex-col gap-0.5 ${
-          isDark ? 'lg-glass-dark-panel text-white' : 'lg-glass-popover text-[#1d1d1f]'
+        className={`routes-popover absolute right-0 top-[calc(100%+8px)] min-w-[172px] p-1.5 rounded-2xl flex flex-col gap-0.5 ${
+          isDark ? 'lg-glass-dark-panel text-white' : 'lg-glass-popover'
         }`}
       >
         {currentRoute && (
           <span
             className={`px-3 py-2 text-[12px] font-medium flex items-center justify-between gap-2 rounded-xl ${
-              isDark ? 'text-white/60' : 'text-[#6e6e73]'
+              isDark ? 'text-white/60' : 'text-[var(--vs-ink-3)]'
             }`}
           >
             <span>当前 · {currentRoute.name.trim()}</span>
-            <Check className="w-3.5 h-3.5 text-[#5b52d6]" />
+            <Check className="w-3.5 h-3.5 text-[var(--vs-accent)]" />
           </span>
         )}
         {otherRoutes.map((route) => {
@@ -100,7 +99,7 @@ export const RouteMenu: React.FC<RouteMenuProps> = ({
               className={`px-3 py-2 text-[13px] font-medium rounded-xl transition-colors no-underline block whitespace-nowrap ${
                 isDark
                   ? 'text-white/95 hover:bg-white/14'
-                  : 'text-[#1d1d1f] hover:bg-black/[0.06]'
+                  : 'text-[var(--vs-ink)] hover:bg-[var(--vs-surface-subtle)]'
               }`}
             >
               {route.name.trim()}
