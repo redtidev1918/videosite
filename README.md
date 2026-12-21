@@ -44,7 +44,8 @@ uv run scripts/video.py build
 - `worker_name` 默认为 videosite，`worker_chunk_mib` 可选 1、2、4、8，默认 4。
 - 工具探测视频信息，按高度保留不超过原片的 720p、540p、480p。更小的视频生成单档，奇数高度向下取偶数。支持静音、竖屏和多视频。自动档根据网络和窗口选择清晰度。可手动切档、调倍速和恢复进度。播放器内使用 K 暂停或继续，方向键跳转，M 静音，F 全屏，Esc 关闭。
 - 顶层设置 `"collections": {"showcase": "作品展示"}`，影片设置 `"collection": "showcase"` 即可分组。访问 `#showcase` 直达该分组。访问 `?video=demo&t=3&paused=1#showcase` 打开指定视频并暂停在第 3 秒。
-- 顶层 `credits` 接受文本列表，用于在页脚显示作者、素材或音乐的署名。
+- 顶层可选 `"brand"`（`name`、`accent`、`mark: "slashes"|"dot"|"none"`、`links`）配置顶栏品牌标识与强调色；可选 `"portfolio"`（`heading`、`subtitle`、`projects[]`）开启首屏无边框 16:10 作品集总览（桌面与移动端首屏完整展示全部作品，统一采用左下角圆形液态玻璃播放珠与右下角时长标签，原生支持浅色/深色双主题切换）；可选 `"hero": true|false` 控制宽幅轮播显隐。
+- 顶层 `credits` 接受文本列表，用于在页脚显示作者、素材或音乐的署名，支持安全的行内 HTTPS 链接语法 `[显示名](https://...)`。
 - `retain_hls_from` 可填写本地已验证的发布 ID 列表。换版期间，这些归档中的旧 HLS 媒体会保留在两个发布包里，供尚未刷新的页面读取。当前页面和 MP4 回退文件使用现行配置。
 
 - **MP4 回退会公开原文件及其元数据**。请使用自己有权发布的媒体。建议采用浏览器支持的 H.264、可选 AAC 和 faststart。构建不会转码回退文件。
