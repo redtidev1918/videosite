@@ -592,17 +592,13 @@ details.routes[open] .routes-chevron {
 .art-video-player {
   font-family: var(--font-apple) !important;
   --art-theme: var(--vs-accent);
-  --art-border-radius: 12px;
+  --art-border-radius: 10px;
+  --art-padding: 14px;
+  --art-bottom-height: 96px;
 }
 
-.art-video-player .art-bottom {
-  background: linear-gradient(
-    to top,
-    rgba(8, 9, 14, 0.88) 0%,
-    rgba(8, 9, 14, 0.45) 65%,
-    transparent 100%
-  ) !important;
-  padding: 20px 14px 10px !important;
+.art-video-player.art-fullscreen {
+  --art-border-radius: 0px;
 }
 
 .art-video-player .art-control-quality-wrap {

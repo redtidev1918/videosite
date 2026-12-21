@@ -342,7 +342,7 @@ export const PlayerSheet: React.FC<PlayerSheetProps> = ({
           lang: 'zh-cn',
           playsInline: true,
           backdrop: true,
-          miniProgressBar: true,
+          miniProgressBar: false,
           playbackRate: true,
           pip: true,
           fullscreen: true,
@@ -690,16 +690,30 @@ export const PlayerSheet: React.FC<PlayerSheetProps> = ({
               event.preventDefault();
             }}
             onPointerDownOutside={(event) => {
-              if (performance.now() - openedAtRef.current < 300) {
+              const target = (event.detail?.originalEvent?.target ?? event.target) as Node | null;
+              if (
+                performance.now() - openedAtRef.current < 300 ||
+                Boolean(document.fullscreenElement) ||
+                (target && dialogRef.current?.contains(target))
+              ) {
                 event.preventDefault();
               }
             }}
             onInteractOutside={(event) => {
-              if (performance.now() - openedAtRef.current < 300) {
+              const target = (event.detail?.originalEvent?.target ?? event.target) as Node | null;
+              if (
+                performance.now() - openedAtRef.current < 300 ||
+                Boolean(document.fullscreenElement) ||
+                (target && dialogRef.current?.contains(target))
+              ) {
                 event.preventDefault();
               }
             }}
             onEscapeKeyDown={(event) => {
+              if (document.fullscreenElement) {
+                event.preventDefault();
+                return;
+              }
               const openMenu = dialogRef.current?.querySelector<HTMLDetailsElement>('details.routes[open]');
               if (openMenu) {
                 event.preventDefault();
