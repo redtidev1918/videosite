@@ -10,7 +10,7 @@ export default {
           "link": "/QUICKSTART"
         },
         {
-          "text": "配置作品集",
+          "text": "配置视频站",
           "link": "/CONFIGURATION"
         },
         {

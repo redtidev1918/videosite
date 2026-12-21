@@ -1,6 +1,6 @@
 - 使用 videosite
   - [快速开始](/QUICKSTART.md)
-  - [配置作品集](/CONFIGURATION.md)
+  - [配置视频站](/CONFIGURATION.md)
   - [发布与回滚](/PUBLISHING.md)
   - [验证与诊断](/VERIFICATION.md)
   - [获取源码](/download.md)

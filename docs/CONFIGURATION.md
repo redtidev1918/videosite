@@ -1,4 +1,4 @@
-# 配置作品集
+# 配置视频站
 
 中文 · [English](/en/CONFIGURATION.md)
 

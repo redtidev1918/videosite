@@ -28,7 +28,7 @@ Run one build at a time. Allow space for staging, cache, both outputs and archiv
 
 Run `uv run scripts/video.py verify` before publishing.
 
-- **GitHub Pages** — Upload `dist/pages/` as the Pages artifact in your gallery repository. The videosite repository's Pages site serves this documentation.
+- **GitHub Pages** — Upload `dist/pages/` as the Pages artifact in the repository that hosts your video site. The videosite repository's Pages site serves this documentation.
 - **Cloudflare Workers** — Run `npx wrangler deploy --config dist/wrangler.jsonc` from the project root. Keep the generated bundle together because the config references neighboring files.
 - **Static server** — Serve `dist/pages/` as the document root or a subdirectory. Then [verify the public URL](/en/VERIFICATION.md).
 

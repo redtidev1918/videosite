@@ -26,7 +26,7 @@
 
 发布前运行 `uv run scripts/video.py verify`。
 
-- **GitHub Pages** 将 `dist/pages/` 作为 Pages 产物上传到你的作品集仓库。videosite 仓库的 Pages 用于发布本文档。
+- **GitHub Pages** 将 `dist/pages/` 作为 Pages 产物上传到托管视频站的仓库。videosite 仓库的 Pages 用于发布本文档。
 - **Cloudflare Workers** 在项目根目录运行 `npx wrangler deploy --config dist/wrangler.jsonc`。配置引用同目录的构建文件，发布时保留整个包。
 - **静态服务器** 将 `dist/pages/` 作为站点根目录或子目录发布，再[校验公网地址](/VERIFICATION.md)。
 
