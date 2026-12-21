@@ -1,8 +1,35 @@
 """Check VOD playlists, keyframe boundaries and demuxed timestamps."""
 import json
 import re
+import struct
 import subprocess
 from pathlib import Path
+
+
+def is_faststart(path):
+    """Return True if an MP4's top-level moov atom appears before mdat."""
+    with Path(path).open("rb") as fp:
+        while True:
+            header = fp.read(8)
+            if len(header) < 8:
+                return False
+            size, box = struct.unpack(">I4s", header)
+            skip = 8
+            if size == 1:
+                ext = fp.read(8)
+                if len(ext) < 8:
+                    return False
+                size = struct.unpack(">Q", ext)[0]
+                skip = 16
+            elif size == 0:
+                return box == b"moov"
+            if size < skip:
+                return False
+            if box == b"moov":
+                return True
+            if box == b"mdat":
+                return False
+            fp.seek(size - skip, 1)
 
 
 def probe(path, *args):
@@ -22,7 +49,11 @@ def check(folder, film):
     master = (folder / "index.m3u8").read_text().splitlines()
     assert [s for s in master if s and not s.startswith("#")] == [k+".m3u8" for k in film["levels"]]
     assert (folder / "preview.jpg").stat().st_size and seconds <= 64 * step
-    assert (folder / "cover.jpg").stat().st_size
+    for cover_name in ("cover.jpg", "cover_s.webp", "cover_hd.webp"):
+        assert (folder / cover_name).stat().st_size, cover_name
+    mp4_source = Path(film["source"])
+    if mp4_source.is_file() and not is_faststart(mp4_source):
+        print(f"WARN {name}: fallback MP4 has moov after mdat (run with --faststart for instant seek)", flush=True)
     period = film["gop"] / fps
     reference = None
     for level in film["levels"]:

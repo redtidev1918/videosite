@@ -11,7 +11,8 @@ from RangeHTTPServer import RangeRequestHandler
 
 class Site(RangeRequestHandler):
     extensions_map = {**RangeRequestHandler.extensions_map,
-                      ".ts": "video/mp2t", ".m3u8": "application/vnd.apple.mpegurl"}
+                      ".ts": "video/mp2t", ".m3u8": "application/vnd.apple.mpegurl",
+                      ".webp": "image/webp", ".webmanifest": "application/manifest+json"}
 
     def __init__(self, *args, prefix="/", **kwargs):
         self.prefix = prefix

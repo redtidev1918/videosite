@@ -37,7 +37,7 @@ with sync_playwright() as pw:
         if warm:
             page.goto(url)
             page.locator('[data-watch]').first.hover()
-            page.wait_for_function("window.videojs && videojs.options.languages['zh-cn']")
+            page.wait_for_function("Boolean(window.Hls)")
             page.wait_for_load_state("networkidle")
             sizes.clear()
             paths.clear()

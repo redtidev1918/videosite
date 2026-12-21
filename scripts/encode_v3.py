@@ -44,6 +44,11 @@ def encode(out, source, film, part):
     if part == "cover":
         subprocess.run(base + ["-ss", str(film["cover_at"]), "-frames:v", "1", "-q:v", "3",
                                str(out/"cover.jpg")], check=True)
+        for name, max_w, qual in (("cover_s.webp", 400, "74"), ("cover_hd.webp", 1080, "84")):
+            subprocess.run(base + ["-ss", str(film["cover_at"]), "-frames:v", "1",
+                                   "-vf", f"scale='min({max_w},iw)':-2:flags=lanczos",
+                                   "-c:v", "libwebp", "-quality", qual,
+                                   str(out/name)], check=True)
         return
     if part == "preview":
         step = film["step"]

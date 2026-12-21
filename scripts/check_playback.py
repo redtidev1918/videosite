@@ -18,7 +18,7 @@ def check(browser, mode):
     if mode == "fallback":
         page.route("**/*.m3u8", lambda r: r.fulfill(status=404))
     if mode == "native":
-        page.route("**/video.min.js", lambda r: r.abort())
+        page.route("**/hls.min.js", lambda r: r.abort())
     page.goto(URL)
     assert not any(p.endswith((".ts",".mp4",".m3u8")) for p in requests)
 
@@ -34,7 +34,7 @@ def check(browser, mode):
     def close():
         page.keyboard.press("Escape")
         page.locator("#screen").wait_for(state="hidden")
-        assert page.evaluate("!window.videojs || videojs.getAllPlayers().length===0")
+        assert page.evaluate("(window.__videositeHlsCount || 0) === 0")
         assert not errors, errors
 
     levels = page.locator("video").evaluate_all("els=>els.map(el=>el.dataset.levels.split(','))")
@@ -54,7 +54,7 @@ def check(browser, mode):
             # cursor position coincides with the video centre.
             page.locator("video:visible").hover(position={"x":40,"y":40})
             page.locator("video:visible").hover(position={"x":80,"y":90})
-            page.locator(".vjs-progress-holder").hover()
+            page.locator(".vs-progress-holder").hover()
             page.locator(".seek-preview").wait_for(state="visible")
             assert page.locator(".seek-preview").evaluate("""async el => {
                 const img = new Image();

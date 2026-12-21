@@ -97,7 +97,10 @@ def config():
         signatures.append([name, [fingerprint(data, v, part) for part in parts(v)]])
     data["release"] = "abr-" + key(signatures)[:16]
     for v in data["films"]:
-        v["poster"] = f"media/{data['release']}/{v['id']}/cover.jpg"
+        base = f"media/{data['release']}/{v['id']}"
+        v["poster"] = f"{base}/cover.jpg"
+        v["poster_s"] = f"{base}/cover_s.webp"
+        v["poster_hd"] = f"{base}/cover_hd.webp"
     return data
 
 
@@ -116,6 +119,8 @@ def inventory(folder, part):
         master = (folder/"index.m3u8").read_text("utf8").splitlines()
         tag = master[master.index(part+".m3u8")-1]
         require(len(paths)>1 and tag.startswith("#EXT-X-STREAM-INF:"), part)
+    elif part == "cover":
+        paths, tag = [folder/"cover.jpg", folder/"cover_s.webp", folder/"cover_hd.webp"], ""
     else:
         paths, tag = [folder/(part+".jpg")], ""
     return key([tag, [(p.name,sha(p)) for p in paths]])
@@ -176,11 +181,14 @@ def assemble(data,v,root):
             from concurrent.futures import ThreadPoolExecutor
             with ThreadPoolExecutor(6) as pool:
                 list(pool.map(lambda f:shutil.copyfile(f,folder/f.name),[src/name,*src.glob(part+"-*.ts")]))
+        elif part == "cover":
+            for fname, key_name in (("cover.jpg", "poster"), ("cover_s.webp", "poster_s"), ("cover_hd.webp", "poster_hd")):
+                target = folder/fname
+                shutil.copyfile(src/fname, target)
+                v[key_name] = target.relative_to(root).as_posix()
         else:
             target = folder/(part+".jpg")
             shutil.copyfile(src/target.name,target)
-            if part=="cover":
-                v["poster"] = target.relative_to(root).as_posix()
     (folder/"index.m3u8").write_bytes("\n".join(tags).encode())
     check(folder,v)
     mp4 = public(v["mp4"])

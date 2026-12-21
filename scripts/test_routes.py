@@ -25,6 +25,8 @@ def test():
     root = Path("dist/pages")
     data = config()
     data.pop("backup_url", None)
+    for film in data["films"]:
+        film.pop("collection", None)
     data["films"][0]["collection"] = "sample"
     data.update(routes=routes, collections={"sample": "Sample"})
     reordered = dict(data, films=list(reversed(data["films"])))

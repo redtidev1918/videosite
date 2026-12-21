@@ -11,7 +11,7 @@ from media_build import WORK, assemble, config, key, public, read, require, safe
 DIST = Path("dist")
 ARCHIVE = WORK/"releases"
 VENDOR = [
-    "vendor/videojs/"+p for p in ("LICENSE","Apache-2.0.txt","video.min.js","video-js.min.css","zh-CN.js")]
+    "vendor/hlsjs/" + p for p in ("LICENSE", "hls.min.js")]
 
 
 def files(root):
@@ -187,6 +187,18 @@ def package(verify=False):
         for asset in ("media/player.js", "media/gallery.css"):
             html = html.replace(f'"{asset}"', f'"{asset}?v={sha(pages/asset)[:12]}"')
         (pages/"index.html").write_text(html,"utf8",newline="\n")
+        sw_src = Path("media/sw.js").read_text("utf8").replace("__RELEASE__", data["release"])
+        (pages/"sw.js").write_text(sw_src, "utf8", newline="\n")
+        title = str(data.get("title", "Video Gallery"))
+        write(pages/"manifest.webmanifest", {
+            "name": title,
+            "short_name": title[:24],
+            "start_url": "./",
+            "scope": "./",
+            "display": "standalone",
+            "background_color": "#ffffff",
+            "theme_color": "#ffffff"
+        })
         duplicate(pages,stage/"workers",skip_mp4=True)
         chunk=data.get("worker_chunk_mib",4)
         require(type(chunk) is int and chunk in (1,2,4,8),"Invalid worker_chunk_mib")

@@ -35,6 +35,7 @@ def init():
 
 
 def add(args):
+    from check_media import is_faststart
     from media_build import safe, require
 
     path = args.source.resolve(strict=True)
@@ -44,6 +45,18 @@ def add(args):
     require(not any(p.startswith(".") for p in rel.parts) and rel.parts[0].lower() != "dist",
             "Keep source videos outside generated and hidden directories")
     require(CONFIG.is_file() and not CONFIG.is_symlink(), "Run init first, use a local videos.json")
+    if not is_faststart(path):
+        if args.faststart:
+            with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+                remux = Path(tmp) / path.name
+                subprocess.run([
+                    "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin",
+                    "-i", str(path), "-c", "copy", "-movflags", "+faststart", str(remux)
+                ], check=True)
+                remux.replace(path)
+            print("Remuxed faststart", rel.as_posix())
+        else:
+            print("Note:", rel.as_posix(), "has moov after mdat; pass --faststart to optimize MP4 seek")
     data = json.loads(CONFIG.read_text("utf-8-sig"))
     slug = re.sub("[^a-z0-9]+", "-", path.stem.lower()).strip("-")[:48]
     if not slug:
@@ -75,6 +88,7 @@ def main():
     p.add_argument("source", type=Path)
     p.add_argument("--id")
     p.add_argument("--title")
+    p.add_argument("--faststart", action="store_true", help="losslessly move moov before mdat if needed")
     for name in ("doctor", "verify", "package"):
         commands.add_parser(name)
     for name in ("plan", "build"):

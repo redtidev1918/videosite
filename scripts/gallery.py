@@ -1,5 +1,6 @@
 """Render a self-contained gallery with relative links for subpath hosting."""
 from html import escape
+import json
 import math
 import re
 from urllib.parse import urlsplit
@@ -12,16 +13,23 @@ def stamp(seconds):
     return f"{minutes:02}:{seconds:02}"
 
 
-def moments(index, film):
-    links = []
+def parse_chapters(film):
+    parsed = []
     for chapter in film.get("chapters", []):
         item = chapter if isinstance(chapter, dict) else {"time": chapter}
         at = item["time"]
         if type(at) not in (int, float) or not math.isfinite(at) or not 0 <= at < film["duration"]:
             raise ValueError(f"Invalid chapter time for {film['id']}")
-        label = escape(str(item.get("title", "")))
-        links.append(f'<button data-watch="{index}" data-start="{at}">'
-                     f'<span>{stamp(at)}</span>{label}</button>')
+        parsed.append({"time": at, "title": str(item.get("title", ""))})
+    return parsed
+
+
+def moments(index, chapters):
+    links = [
+        f'<button data-watch="{index}" data-start="{ch["time"]}">'
+        f'<span>{stamp(ch["time"])}</span>{escape(ch["title"])}</button>'
+        for ch in chapters
+    ]
     return '<div class="moments">' + "".join(links) + '</div>' if links else ""
 
 
@@ -79,6 +87,13 @@ def credits_footer(credits):
     return f'<footer class="credits"><h2>致谢 / Credits</h2>{entries}</footer>'
 
 
+BROWSER_GUARD = (
+    '<script>(function(){try{if(window.HTMLDialogElement&&window.CSS&&CSS.supports&&'
+    'CSS.supports("selector(:has(*))")&&window.AbortController)return;}catch(e){}'
+    'document.documentElement.dataset.legacyBrowser="1";})();</script>'
+)
+
+
 def render(data, pages):
     title = escape(str(data.get("title", "Video Gallery")))
     alternate = route_menu(data)
@@ -94,6 +109,8 @@ def render(data, pages):
     for i, film in enumerate(data["films"]):
         name = escape(str(film["title"]))
         poster = escape(film["poster"])
+        poster_s = escape(film.get("poster_s") or film["poster"])
+        poster_hd = escape(film.get("poster_hd") or film["poster"])
         playlist = f'media/{data["release"]}/{film["id"]}/index.m3u8'
         heights = levels(pages / playlist)
         orientation = " portrait" if film["aspect"] < 1 else ""
@@ -101,23 +118,26 @@ def render(data, pages):
         if not isinstance(group, str) or (group and group not in collections):
             raise ValueError(f"Unknown collection for {film['id']}")
         used.add(group)
+        chapters = parse_chapters(film)
+        chapters_json = escape(json.dumps(chapters, ensure_ascii=False))
+        search_terms = " ".join([str(film["title"]), *(ch["title"] for ch in chapters)]).lower()
         group_link = (f'<a class="collection-link" href="#{group}">{escape(collections[group])}</a>'
                       if group else "")
         cards.append(f"""
-    <article data-collection="{group}">
+    <article data-collection="{group}" data-search="{escape(search_terms)}">
       <button class="cover" data-watch="{i}" aria-label="播放 {name}">
-        <img src="{poster}" loading="lazy" alt="">
+        <img src="{poster_s}" data-hd="{poster_hd}" data-fallback="{poster}" loading="lazy" decoding="async" alt="">
         <span class="start" aria-hidden="true"></span>
         <span class="duration">{stamp(round(film["duration"]))}</span>
       </button>
       <h2><button data-watch="{i}">{name}</button></h2>
-      {moments(i, film)}
+      {moments(i, chapters)}
       {group_link}
     </article>""")
         panels.append(f"""
-    <div class="player{orientation}" data-title="{name}" data-film="{escape(film["id"])}" data-collection="{group}" hidden>
-      <video class="video-js vjs-big-play-centered" preload="none" playsinline
-             poster="{poster}" data-playlist="{escape(playlist)}" data-levels="{heights}"
+    <div class="player{orientation}" data-title="{name}" data-film="{escape(film["id"])}" data-collection="{group}" data-chapters="{chapters_json}" hidden>
+      <video preload="none" playsinline
+             poster="{poster_s}" data-poster-hd="{poster_hd}" data-playlist="{escape(playlist)}" data-levels="{heights}"
              data-step="{int(film["step"])}" data-mp4="{escape(film["mp4"])}"></video>
     </div>""")
     collection_nav = ""
@@ -125,26 +145,45 @@ def render(data, pages):
         links = ['<a href="#">全部</a>']
         links.extend(f'<a href="#{key}">{escape(label)}</a>' for key, label in collections.items() if key in used)
         collection_nav = '<nav class="collections" aria-label="作品分组">' + "".join(links) + '</nav>'
+    search_box = (
+        '<input id="gallerySearch" class="gallery-search" type="search" placeholder="搜索视频或章节" aria-label="搜索视频或章节" autocomplete="off">'
+        if len(cards) > 1 else ""
+    )
     return f"""<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light">
   <title>{title}</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  {BROWSER_GUARD}
   <link rel="stylesheet" href="media/gallery.css">
   <script defer src="media/player.js"></script>
 </head>
 <body>
-  <header>
-    <h1>{title}</h1>
-    <span>{len(cards)} 部视频</span>
-    {alternate}
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="header-title">
+        <h1>{title}</h1>
+        <span class="header-count" id="galleryCount">{len(cards)} 部视频</span>
+      </div>
+      <div class="header-actions">
+        {search_box}
+        {alternate}
+      </div>
+    </div>
   </header>
-  {collection_nav}
-  <main>{''.join(cards)}
-  </main>
-  {credits}
+  <div class="page-shell">
+    {collection_nav}
+    <main>{''.join(cards)}
+    </main>
+    <p class="gallery-empty" id="galleryEmpty" hidden>未找到匹配的视频或章节。</p>
+    {credits}
+  </div>
   <dialog id="screen" aria-labelledby="film-title">
+    <div class="dialog-ambient" aria-hidden="true"></div>
     <div class="toolbar">
       <h2 id="film-title"></h2>
       {alternate}
