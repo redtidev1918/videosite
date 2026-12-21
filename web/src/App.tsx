@@ -43,6 +43,30 @@ function getInitialTheme(): 'light' | 'dark' {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
+function renderCreditLine(line: string): React.ReactNode {
+  const parts: React.ReactNode[] = [];
+  const regex = /\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g;
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(line)) !== null) {
+    if (match.index > last) parts.push(line.slice(last, match.index));
+    parts.push(
+      <a
+        key={match.index}
+        href={match[2]}
+        target="_blank"
+        rel="noreferrer"
+        className="text-[var(--vs-ink-2)] underline underline-offset-3 decoration-[var(--vs-border-strong)] hover:text-[var(--vs-ink)] transition-colors"
+      >
+        {match[1]}
+      </a>
+    );
+    last = match.index + match[0].length;
+  }
+  if (last < line.length) parts.push(line.slice(last));
+  return parts.length ? parts : line;
+}
+
 export const App: React.FC<AppProps> = ({ data }) => {
   const pageRef = useRef<HTMLDivElement>(null);
   const mobileSearchRef = useRef<HTMLInputElement>(null);
@@ -572,11 +596,11 @@ export const App: React.FC<AppProps> = ({ data }) => {
 
             {/* Unified Credits Footer (aligned to the exact 1280px shell) */}
             {data.credits.length > 0 && (
-              <footer className="credits mt-14 pt-6 border-t border-[var(--vs-border)] text-[13px] text-[var(--vs-ink-3)] space-y-1">
+              <footer className="credits mt-14 pt-6 border-t border-[var(--vs-border)] text-[13px] text-[var(--vs-ink-3)] space-y-1.5">
                 <h2 className="m-0 mb-2 text-[13px] font-semibold text-[var(--vs-ink-2)]">致谢 / Credits</h2>
                 {data.credits.map((line, i) => (
                   <p key={i} className="m-0 leading-relaxed">
-                    {line}
+                    {renderCreditLine(line)}
                   </p>
                 ))}
               </footer>
