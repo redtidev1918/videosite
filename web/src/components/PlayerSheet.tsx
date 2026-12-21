@@ -31,6 +31,7 @@ interface PlayerSheetProps {
   films: FilmItem[];
   routes: RouteItem[];
   activeRequest: ActivePlaybackRequest | null;
+  accentColor?: string;
   onClose: () => void;
 }
 
@@ -52,12 +53,15 @@ export const PlayerSheet: React.FC<PlayerSheetProps> = ({
   films,
   routes,
   activeRequest,
+  accentColor,
   onClose,
 }) => {
   const isOpen = activeRequest !== null;
   const activeFilm = activeRequest !== null ? films[activeRequest.index] ?? null : null;
 
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const poolRef = useRef<HTMLDivElement>(null);
+  const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null);
   const panelRefs = useRef<Array<HTMLDivElement | null>>([]);
   const videoRefs = useRef<Array<HTMLVideoElement | null>>([]);
   const cleanupRef = useRef<(() => void) | null>(null);
@@ -111,7 +115,11 @@ export const PlayerSheet: React.FC<PlayerSheetProps> = ({
     const film = films[index];
     const panel = panelRefs.current[index];
     const video = videoRefs.current[index];
-    if (!film || !panel || !video) return;
+    const stage = stageEl;
+    if (!film || !panel || !video || !stage) return;
+
+    // Move persistent panel (and its <video>) from hidden pool into the open player stage
+    stage.append(panel);
 
     const storage = getStoragePrefix();
     const qualityKey = storage + 'quality';
@@ -277,6 +285,10 @@ export const PlayerSheet: React.FC<PlayerSheetProps> = ({
       statusEl.remove();
       posterImg.remove();
       panel.hidden = true;
+      // Return persistent panel back to the hidden pool so document.querySelectorAll('video') stays intact
+      if (poolRef.current && panel.parentNode !== poolRef.current) {
+        poolRef.current.append(panel);
+      }
       if (document.fullscreenElement) {
         document.exitFullscreen?.().catch(() => {});
       }
@@ -317,11 +329,16 @@ export const PlayerSheet: React.FC<PlayerSheetProps> = ({
 
         (ArtplayerClass as unknown as { REMOVE_SRC_WHEN_DESTROY?: boolean }).REMOVE_SRC_WHEN_DESTROY = false;
 
+        const artTheme =
+          accentColor ||
+          getComputedStyle(document.documentElement).getPropertyValue('--vs-accent').trim() ||
+          '#ffffff';
+
         artInst = new ArtplayerClass({
           container: artMount,
           url: '',
           poster: film.poster_hd || film.poster_s || film.poster,
-          theme: '#5b52d6',
+          theme: artTheme,
           lang: 'zh-cn',
           playsInline: true,
           backdrop: true,
@@ -616,183 +633,181 @@ export const PlayerSheet: React.FC<PlayerSheetProps> = ({
     return () => {
       cleanup();
     };
-  }, [activeRequest, films, routes]);
+  }, [activeRequest, films, routes, accentColor, stageEl]);
 
   const ambientUrl = activeFilm ? activeFilm.poster_hd || activeFilm.poster_s || activeFilm.poster : '';
 
   return (
-    <Drawer.Root
-      open={isOpen}
-      onOpenChange={(open) => {
-        if (!open) handleRequestClose();
-      }}
-      dismissible
-      handleOnly={!isMobile}
-      shouldScaleBackground={isMobile}
-    >
-      <Drawer.Portal forceMount>
-        {isOpen && (
-          <Drawer.Overlay className="fixed inset-0 z-[50] bg-black/72 backdrop-blur-[10px] transition-opacity" />
-        )}
-        <Drawer.Content
-          forceMount
-          aria-describedby={undefined}
-          onFocusOutside={(event) => {
-            event.preventDefault();
-          }}
-          onPointerDownOutside={(event) => {
-            if (performance.now() - openedAtRef.current < 300) {
-              event.preventDefault();
-            }
-          }}
-          onInteractOutside={(event) => {
-            if (performance.now() - openedAtRef.current < 300) {
-              event.preventDefault();
-            }
-          }}
-          onEscapeKeyDown={(event) => {
-            const openMenu = dialogRef.current?.querySelector<HTMLDetailsElement>('details.routes[open]');
-            if (openMenu) {
-              event.preventDefault();
-              openMenu.open = false;
-              openMenu.querySelector('summary')?.focus();
-            }
-          }}
-          className={
-            isOpen
-              ? 'player-vaul-content fixed z-[60] outline-none inset-x-0 bottom-0 h-[94dvh] rounded-t-[26px] md:inset-0 md:m-auto md:w-[min(1100px,92vw)] md:h-fit md:max-h-[90dvh] md:rounded-[26px] overflow-hidden flex flex-col'
-              : 'hidden pointer-events-none'
-          }
-        >
-          <Drawer.Title className="sr-only">{activeFilm?.title || '视频播放'}</Drawer.Title>
-
-          <dialog
-            ref={dialogRef}
-            id="screen"
-            open={isOpen || undefined}
-            hidden={!isOpen}
-            aria-labelledby="film-title"
-            data-vaul-no-drag={!isMobile ? '' : undefined}
-            className="player-dialog relative m-0 p-0 border-0 w-full h-full md:h-fit max-w-none max-h-none bg-[#0d0e14] text-white flex flex-col overflow-hidden"
-          >
-            {/* Ambient blurred poster glow (clipped cleanly so scale never causes scroll overflow) */}
-            <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-              <div
-                className="dialog-ambient absolute inset-0 bg-cover bg-center scale-115 blur-[48px] opacity-35 saturate-150"
-                style={ambientUrl ? { backgroundImage: `url("${ambientUrl}")` } : undefined}
-              />
-            </div>
-
-            {/* Mobile Vaul Spring Drag Grabber */}
-            <div className="md:hidden relative z-20 pt-2.5 pb-1 flex justify-center shrink-0">
-              <div className="w-10 h-1.5 rounded-full bg-white/30" />
-            </div>
-
-            {/* Dark Liquid Glass Toolbar */}
-            <div className="toolbar relative z-20 flex items-center gap-2.5 px-4 sm:px-5 py-3 border-b border-white/10 bg-black/28 backdrop-blur-xl shrink-0">
-              <h2
-                id="film-title"
-                className="m-0 flex-1 min-w-0 text-[16px] sm:text-[18px] font-semibold tracking-[-0.015em] text-white truncate"
-              >
-                {activeFilm?.title || ''}
-              </h2>
-
-              <RouteMenu
-                routes={routes}
-                activeCollection={activeFilm?.collection || ''}
-                playback={liveRouteState || undefined}
-                variant="dark"
-              />
-
-              <button
-                type="button"
-                aria-label="关闭"
-                onClick={handleRequestClose}
-                className="w-9 h-9 rounded-full lg-glass-dark text-white/90 hover:text-white hover:bg-white/20 flex items-center justify-center cursor-pointer transition-colors shrink-0"
-              >
-                <X className="w-4.5 h-4.5" />
-              </button>
-            </div>
-
-            {/* Video Stage — data-vaul-no-drag keeps Artplayer swipe gestures smooth on mobile */}
+    <>
+      {/* Persistent hidden <video> pool keeps preload="none" media slots stable without force-mounting Vaul */}
+      <div ref={poolRef} className="player-pool" hidden>
+        {films.map((film, idx) => {
+          const isPortrait = film.aspect < 1;
+          return (
             <div
-              data-vaul-no-drag=""
-              className="player-stage relative z-10 flex-1 min-h-0 flex items-center justify-center bg-black/75 overflow-hidden"
+              key={film.id}
+              ref={(el) => {
+                panelRefs.current[idx] = el;
+              }}
+              className={`player${isPortrait ? ' portrait' : ''}`}
+              data-title={film.title}
+              data-film={film.id}
+              data-collection={film.collection}
+              hidden
             >
-              {films.map((film, idx) => {
-                const isPortrait = film.aspect < 1;
-                return (
-                  <div
-                    key={film.id}
-                    ref={(el) => {
-                      panelRefs.current[idx] = el;
-                    }}
-                    className={`player${isPortrait ? ' portrait' : ''}`}
-                    data-title={film.title}
-                    data-film={film.id}
-                    data-collection={film.collection}
-                    hidden
-                  >
-                    <video
-                      ref={(el) => {
-                        videoRefs.current[idx] = el;
-                      }}
-                      preload="none"
-                      playsInline
-                      poster={film.poster_s || film.poster}
-                      data-poster-hd={film.poster_hd || film.poster}
-                      data-playlist={film.playlist}
-                      data-levels={film.levels.join(',')}
-                      data-step={film.step}
-                      data-mp4={film.mp4}
-                    />
-                  </div>
-                );
-              })}
+              <video
+                ref={(el) => {
+                  videoRefs.current[idx] = el;
+                }}
+                preload="none"
+                playsInline
+                poster={film.poster_s || film.poster}
+                data-poster-hd={film.poster_hd || film.poster}
+                data-playlist={film.playlist}
+                data-levels={film.levels.join(',')}
+                data-step={film.step}
+                data-mp4={film.mp4}
+              />
             </div>
+          );
+        })}
+      </div>
 
-            {/* Frosted In-Player Chapters Strip (uses data-seek, never data-start) */}
-            {activeFilm && activeFilm.chapters.length > 0 && (
-              <div
-                id="playerDrawer"
-                className="player-drawer relative z-20 px-4 sm:px-5 py-3 border-t border-white/10 bg-black/38 backdrop-blur-xl pb-[max(12px,env(safe-area-inset-bottom))] shrink-0"
-              >
-                <div className="flex items-center justify-between gap-2 mb-2 text-[12px] text-white/65">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-white/85">
-                    <ListVideo className="w-3.5 h-3.5 text-[#a9a3ff]" />
-                    <span>章节速览</span>
-                  </span>
-                  <span>
-                    {activeFilm.chapters.length} 个章节
-                    {isMobile ? ' · 下拉顶部关闭' : ''}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
-                  {activeFilm.chapters.map((ch, cIdx) => {
-                    const isCurrent = cIdx === activeChapterIdx;
-                    return (
-                      <button
-                        key={cIdx}
-                        type="button"
-                        data-seek={ch.time}
-                        onClick={() => seekChapterRef.current?.(ch.time)}
-                        className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-medium border transition-all cursor-pointer ${
-                          isCurrent
-                            ? 'bg-[#5b52d6] border-[#8b83ff] text-white shadow-[0_4px_14px_rgba(91,82,214,0.45)]'
-                            : 'bg-white/10 border-white/15 text-white/85 hover:bg-white/18'
-                        }`}
-                      >
-                        <span className="font-mono text-[11px] opacity-80">{formatTime(ch.time)}</span>
-                        <span>{ch.title || '跳转'}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+      <Drawer.Root
+        open={isOpen}
+        onOpenChange={(open) => {
+          if (!open) handleRequestClose();
+        }}
+        dismissible
+        handleOnly={!isMobile}
+        shouldScaleBackground={isMobile}
+      >
+        <Drawer.Portal>
+          <Drawer.Overlay className="fixed inset-0 z-[50] bg-black/72 backdrop-blur-[10px] transition-opacity" />
+          <Drawer.Content
+            aria-describedby={undefined}
+            onFocusOutside={(event) => {
+              event.preventDefault();
+            }}
+            onPointerDownOutside={(event) => {
+              if (performance.now() - openedAtRef.current < 300) {
+                event.preventDefault();
+              }
+            }}
+            onInteractOutside={(event) => {
+              if (performance.now() - openedAtRef.current < 300) {
+                event.preventDefault();
+              }
+            }}
+            onEscapeKeyDown={(event) => {
+              const openMenu = dialogRef.current?.querySelector<HTMLDetailsElement>('details.routes[open]');
+              if (openMenu) {
+                event.preventDefault();
+                openMenu.open = false;
+                openMenu.querySelector('summary')?.focus();
+              }
+            }}
+            className="player-vaul-content fixed z-[60] outline-none inset-x-0 bottom-0 h-[94dvh] rounded-t-[26px] md:inset-0 md:m-auto md:w-[min(1100px,92vw)] md:h-fit md:max-h-[90dvh] md:rounded-[26px] overflow-hidden flex flex-col"
+          >
+            <Drawer.Title className="sr-only">{activeFilm?.title || '视频播放'}</Drawer.Title>
+
+            <dialog
+              ref={dialogRef}
+              id="screen"
+              open
+              aria-labelledby="film-title"
+              data-vaul-no-drag={!isMobile ? '' : undefined}
+              className="player-dialog relative m-0 p-0 border-0 w-full h-full md:h-fit max-w-none max-h-none bg-[#0d0e14] text-white flex flex-col overflow-hidden"
+            >
+              {/* Ambient blurred poster glow (clipped cleanly so scale never causes scroll overflow) */}
+              <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+                <div
+                  className="dialog-ambient absolute inset-0 bg-cover bg-center scale-115 blur-[48px] opacity-35 saturate-150"
+                  style={ambientUrl ? { backgroundImage: `url("${ambientUrl}")` } : undefined}
+                />
               </div>
-            )}
-          </dialog>
-        </Drawer.Content>
-      </Drawer.Portal>
-    </Drawer.Root>
+
+              {/* Mobile Vaul Spring Drag Grabber */}
+              <div className="md:hidden relative z-20 pt-2.5 pb-1 flex justify-center shrink-0">
+                <div className="w-10 h-1.5 rounded-full bg-white/30" />
+              </div>
+
+              {/* Dark Liquid Glass Toolbar */}
+              <div className="toolbar relative z-20 flex items-center gap-2.5 px-4 sm:px-5 py-3 border-b border-white/10 bg-black/28 backdrop-blur-xl shrink-0">
+                <h2
+                  id="film-title"
+                  className="m-0 flex-1 min-w-0 text-[16px] sm:text-[18px] font-semibold tracking-[-0.015em] text-white truncate"
+                >
+                  {activeFilm?.title || ''}
+                </h2>
+
+                <RouteMenu
+                  routes={routes}
+                  activeCollection={activeFilm?.collection || ''}
+                  playback={liveRouteState || undefined}
+                  variant="dark"
+                />
+
+                <button
+                  type="button"
+                  aria-label="关闭"
+                  onClick={handleRequestClose}
+                  className="w-9 h-9 rounded-full lg-glass-dark text-white/90 hover:text-white hover:bg-white/20 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                >
+                  <X className="w-4.5 h-4.5" />
+                </button>
+              </div>
+
+              {/* Video Stage — active persistent panel is reparented here while open */}
+              <div
+                ref={setStageEl}
+                data-vaul-no-drag=""
+                className="player-stage relative z-10 flex-1 min-h-0 flex items-center justify-center bg-black/75 overflow-hidden"
+              />
+
+              {/* Frosted In-Player Chapters Strip (uses data-seek, never data-start) */}
+              {activeFilm && activeFilm.chapters.length > 0 && (
+                <div
+                  id="playerDrawer"
+                  className="player-drawer relative z-20 px-4 sm:px-5 py-3 border-t border-white/10 bg-black/38 backdrop-blur-xl pb-[max(12px,env(safe-area-inset-bottom))] shrink-0"
+                >
+                  <div className="flex items-center justify-between gap-2 mb-2 text-[12px] text-white/65">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-white/85">
+                      <ListVideo className="w-3.5 h-3.5 text-white/75" />
+                      <span>章节速览</span>
+                    </span>
+                    <span>
+                      {activeFilm.chapters.length} 个章节
+                      {isMobile ? ' · 下拉顶部关闭' : ''}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                    {activeFilm.chapters.map((ch, cIdx) => {
+                      const isCurrent = cIdx === activeChapterIdx;
+                      return (
+                        <button
+                          key={cIdx}
+                          type="button"
+                          data-seek={ch.time}
+                          onClick={() => seekChapterRef.current?.(ch.time)}
+                          className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-medium border transition-all cursor-pointer ${
+                            isCurrent
+                              ? 'bg-white text-[#0b0c10] border-white shadow-[0_4px_14px_rgba(255,255,255,0.22)]'
+                              : 'bg-white/10 border-white/15 text-white/85 hover:bg-white/18'
+                          }`}
+                        >
+                          <span className="font-mono text-[11px] opacity-80">{formatTime(ch.time)}</span>
+                          <span>{ch.title || '跳转'}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </dialog>
+          </Drawer.Content>
+        </Drawer.Portal>
+      </Drawer.Root>
+    </>
   );
 };

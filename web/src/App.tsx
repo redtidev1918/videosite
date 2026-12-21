@@ -16,6 +16,7 @@ import {
   LayoutGrid,
   GalleryHorizontalEnd,
   ChevronRight,
+  ArrowLeft,
   Sun,
   Moon,
 } from 'lucide-react';
@@ -25,6 +26,7 @@ import { warmPlayerBundle } from './lib/playerLoader';
 import { initCoverSharpening } from './lib/coverSharpen';
 import { RouteMenu } from './components/RouteMenu';
 import { HeroCarousel } from './components/HeroCarousel';
+import { PortfolioOverview } from './components/PortfolioOverview';
 import { VideoCard } from './components/VideoCard';
 import { MobileSheets } from './components/MobileSheets';
 import { PlayerSheet, type ActivePlaybackRequest } from './components/PlayerSheet';
@@ -46,11 +48,22 @@ export const App: React.FC<AppProps> = ({ data }) => {
   const mobileSearchRef = useRef<HTMLInputElement>(null);
 
   const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme);
+  const brandAccent = data.brand?.accent || '';
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.classList.toggle('dark', theme === 'dark');
   }, [theme]);
+
+  useEffect(() => {
+    if (brandAccent) {
+      document.documentElement.style.setProperty('--vs-accent', brandAccent);
+      document.documentElement.style.setProperty('--color-primary', brandAccent);
+    } else {
+      document.documentElement.style.removeProperty('--vs-accent');
+      document.documentElement.style.removeProperty('--color-primary');
+    }
+  }, [brandAccent]);
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => {
@@ -96,7 +109,6 @@ export const App: React.FC<AppProps> = ({ data }) => {
 
   const [activeCollection, setActiveCollection] = useState<string>(readHashCollection);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  // Only default to horizontal Shelf mode when a library truly has rich multi-item shelves (>= 3 films/collection).
   const [viewMode, setViewMode] = useState<'shelf' | 'grid'>(() =>
     hasCollections && maxFilmsInAnyCollection >= 3 ? 'shelf' : 'grid'
   );
@@ -117,6 +129,7 @@ export const App: React.FC<AppProps> = ({ data }) => {
     if (location.hash !== nextHash) {
       history.replaceState(null, '', location.pathname + location.search + nextHash);
     }
+    pageRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
   useEffect(() => {
@@ -184,15 +197,30 @@ export const App: React.FC<AppProps> = ({ data }) => {
       const inCol = !activeCollection || film.collection === activeCollection;
       if (!inCol) return false;
       if (!normalizedQuery) return true;
-      const haystack = [film.title, ...film.chapters.map((c) => c.title)].join(' ').toLowerCase();
+      const haystack = [film.title, film.summary || '', ...film.chapters.map((c) => c.title)]
+        .join(' ')
+        .toLowerCase();
       return haystack.includes(normalizedQuery);
     });
   }, [data.films, activeCollection, normalizedQuery]);
 
   const visibleCount = useMemo(() => visibleMap.filter(Boolean).length, [visibleMap]);
   const isFiltered = Boolean(activeCollection || normalizedQuery);
-  const canToggleShelf = hasCollections && maxFilmsInAnyCollection >= 2;
-  const showShelves = hasCollections && !isFiltered && viewMode === 'shelf';
+  const hasPortfolio = Boolean(data.portfolio && data.portfolio.projects.length > 0);
+  const showPortfolioOverview = hasPortfolio && !isFiltered;
+  const activeProject = useMemo(
+    () => (activeCollection ? data.portfolio?.projects.find((p) => p.key === activeCollection) ?? null : null),
+    [data.portfolio, activeCollection]
+  );
+
+  // Only show the large Hero banner when explicitly enabled (hero: true) or on rich galleries (>= 5 films) without portfolio mode.
+  const showHero =
+    !showPortfolioOverview &&
+    !isFiltered &&
+    (data.hero === true || (data.hero !== false && data.films.length >= 5));
+
+  const canToggleShelf = !hasPortfolio && hasCollections && maxFilmsInAnyCollection >= 2;
+  const showShelves = !showPortfolioOverview && hasCollections && !isFiltered && viewMode === 'shelf';
 
   const shelfGroups = useMemo(() => {
     if (!showShelves) return [];
@@ -214,24 +242,47 @@ export const App: React.FC<AppProps> = ({ data }) => {
     return groups;
   }, [showShelves, data]);
 
+  const brandName = data.brand?.name || data.portfolio?.name || data.title;
+  const brandMark = data.brand?.mark || 'none';
+  const brandLinks = useMemo(() => {
+    const list = [...(data.brand?.links || [])];
+    if (!list.length && data.portfolio?.github) {
+      list.push({ label: 'GitHub', url: data.portfolio.github });
+    }
+    return list;
+  }, [data.brand, data.portfolio]);
+
   return (
     <KonstaApp theme="ios" dark={theme === 'dark'} safeAreas className="k-ios-app">
       <div data-vaul-drawer-wrapper="" className="vs-page-wrap h-full w-full relative">
         <Page ref={pageRef} className="gallery-page">
-          {/* Compact Single-Row Editorial Sticky Header (56–60px, Apple / bainiaoshe style) */}
+          {/* Unified Compact Single-Row Sticky Header */}
           <header className="vs-header site-header">
             <div className="mx-auto w-full max-w-[1280px] h-14 md:h-[60px] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
-              <div className="min-w-0 flex items-baseline gap-2.5">
-                <h1 className="m-0 text-[17px] sm:text-[19px] font-semibold tracking-[-0.02em] text-[var(--vs-ink)] truncate">
-                  {data.title}
-                </h1>
-                <span className="hidden sm:inline text-[12px] font-medium text-[var(--vs-ink-3)] tabular-nums shrink-0">
-                  {isFiltered ? `${visibleCount} / ${data.films.length}` : `${data.films.length} 部`}
-                </span>
+              <div className="min-w-0 flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    selectCollection('');
+                    setSearchQuery('');
+                  }}
+                  className={`vs-brand-btn bg-transparent border-0 p-0 m-0 inline-flex items-center gap-3 text-left cursor-pointer min-w-0 ${
+                    data.brand?.name || data.portfolio?.name ? 'is-wordmark' : ''
+                  }`}
+                >
+                  {brandMark === 'slashes' && <span className="vs-brand-slashes" aria-hidden="true" />}
+                  {brandMark === 'dot' && <span className="vs-brand-dot" aria-hidden="true" />}
+                  <span className="truncate">{brandName}</span>
+                </button>
+                {!hasPortfolio && (
+                  <span className="hidden sm:inline text-[12px] font-medium text-[var(--vs-ink-3)] tabular-nums shrink-0">
+                    {isFiltered ? `${visibleCount} / ${data.films.length}` : `${data.films.length} 部`}
+                  </span>
+                )}
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                {data.films.length > 1 && (
+              <div className="flex items-center gap-2.5 shrink-0">
+                {data.films.length > 1 && !showPortfolioOverview && (
                   <div className="hidden md:flex items-center relative">
                     <Search className="w-3.5 h-3.5 text-[var(--vs-ink-3)] absolute left-3 pointer-events-none" />
                     <input
@@ -242,10 +293,22 @@ export const App: React.FC<AppProps> = ({ data }) => {
                       placeholder="搜索视频或章节"
                       aria-label="搜索视频或章节"
                       autoComplete="off"
-                      className="vs-search-input h-9 w-[192px] focus:w-[244px] pl-8.5 pr-3 rounded-full text-[13px] outline-none"
+                      className="vs-search-input h-9 w-[184px] focus:w-[236px] pl-8.5 pr-3 rounded-full text-[13px] outline-none"
                     />
                   </div>
                 )}
+
+                {brandLinks.map((item) => (
+                  <a
+                    key={item.url}
+                    href={item.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hidden sm:inline-flex items-center text-[13px] font-semibold text-[var(--vs-ink-2)] hover:text-[var(--vs-ink)] no-underline hover:underline underline-offset-4 px-1.5"
+                  >
+                    {item.label}
+                  </a>
+                ))}
 
                 <button
                   type="button"
@@ -266,19 +329,75 @@ export const App: React.FC<AppProps> = ({ data }) => {
             </div>
           </header>
 
-          {/* Main Editorial Page Shell */}
+          {/* Main Unified Editorial Shell */}
           <div className="page-shell mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8 pt-5 md:pt-7 pb-28 md:pb-16">
-            {/* Widescreen Cinematic Hero Showcase */}
-            <HeroCarousel
-              films={data.films}
-              collections={data.collections}
-              onWatch={handleWatch}
-              onWarm={warmPlayerBundle}
-              hidden={isFiltered}
-            />
+            {/* Mode A: Portfolio Overview (all projects immediately above the fold) */}
+            {showPortfolioOverview && data.portfolio && (
+              <PortfolioOverview
+                portfolio={data.portfolio}
+                films={data.films}
+                onWatch={handleWatch}
+                onWarm={warmPlayerBundle}
+                onSelectCollection={selectCollection}
+              />
+            )}
 
-            {/* Clean Spaced Pill Collection Filter Bar + Optional Shelf/Grid Toggle */}
-            {hasCollections && (
+            {/* Mode B: Project Detail Breadcrumb & Summary (same unified typography as overview) */}
+            {hasPortfolio && activeCollection && (
+              <div className="mb-6">
+                <button
+                  type="button"
+                  onClick={() => selectCollection('')}
+                  className="inline-flex items-center gap-1.5 mb-3 text-[13px] font-medium text-[var(--vs-ink-2)] hover:text-[var(--vs-ink)] bg-transparent border-0 p-0 cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>返回作品总览</span>
+                </button>
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h1 className="m-0 text-[24px] sm:text-[30px] font-bold tracking-[-0.03em] text-[var(--vs-ink)]">
+                    {activeProject?.name || data.collections[activeCollection]}
+                  </h1>
+                  {activeProject && (activeProject.label || activeProject.genre) && (
+                    <span className="text-[13px] text-[var(--vs-ink-3)]">
+                      {activeProject.label}
+                      {activeProject.label && activeProject.genre ? ' / ' : ''}
+                      {activeProject.genre}
+                    </span>
+                  )}
+                </div>
+                {activeProject?.description && (
+                  <p className="mt-2 mb-0 text-[14px] text-[var(--vs-ink-2)] max-w-2xl leading-relaxed">
+                    {activeProject.description}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Optional Widescreen Hero (only when hero:true or >=5 films without portfolio) */}
+            {showHero && (
+              <HeroCarousel
+                films={data.films}
+                collections={data.collections}
+                onWatch={handleWatch}
+                onWarm={warmPlayerBundle}
+                hidden={isFiltered}
+              />
+            )}
+
+            {/* Gallery Heading when brand name differs from gallery title */}
+            {!hasPortfolio && !showHero && !isFiltered && brandName !== data.title && (
+              <div className="flex items-baseline gap-3 mb-5">
+                <h1 className="m-0 text-[24px] sm:text-[28px] font-bold tracking-[-0.03em] text-[var(--vs-ink)]">
+                  {data.title}
+                </h1>
+                <span className="text-[13px] text-[var(--vs-ink-3)] tabular-nums">
+                  {data.films.length} 部作品
+                </span>
+              </div>
+            )}
+
+            {/* Spaced Pill Collection Filter Bar (hidden on Portfolio Overview to keep home focused) */}
+            {hasCollections && !showPortfolioOverview && (
               <div className="mb-5 md:mb-6 flex items-center justify-between gap-3 flex-wrap">
                 <nav
                   aria-label="作品分组"
@@ -350,7 +469,7 @@ export const App: React.FC<AppProps> = ({ data }) => {
             )}
 
             {/* Mobile Active Filter Banner */}
-            {isFiltered && (
+            {isFiltered && !activeProject && (
               <div className="mb-4 flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[var(--vs-surface)] border border-[var(--vs-border)] text-[13px] text-[var(--vs-ink-2)] md:hidden">
                 <span className="truncate">
                   {activeCollection ? `分组：${data.collections[activeCollection]}` : ''}
@@ -364,76 +483,78 @@ export const App: React.FC<AppProps> = ({ data }) => {
                     selectCollection('');
                     setSearchQuery('');
                   }}
-                  className="shrink-0 text-[var(--vs-accent)] font-medium bg-transparent border-0 cursor-pointer p-0"
+                  className="shrink-0 text-[var(--vs-ink)] font-semibold bg-transparent border-0 cursor-pointer p-0"
                 >
                   清除
                 </button>
               </div>
             )}
 
-            {/* Responsive Card Grid (Default) OR Horizontal Snap Shelves */}
-            {showShelves ? (
-              <main className="space-y-8">
-                {shelfGroups.map((group) => (
-                  <section key={group.key || '__ungrouped'} className="shelf-section">
-                    <div className="flex items-baseline justify-between gap-3 mb-3.5">
-                      <div className="flex items-baseline gap-2.5 min-w-0">
-                        <h3 className="m-0 text-[19px] sm:text-[21px] font-semibold tracking-[-0.02em] text-[var(--vs-ink)] truncate">
-                          {group.label}
-                        </h3>
-                        <span className="text-[12px] text-[var(--vs-ink-3)] tabular-nums shrink-0">
-                          {group.items.length} 部
-                        </span>
+            {/* Unified Frameless Film Grid OR Shelves (when not in Portfolio Overview) */}
+            {!showPortfolioOverview && (
+              showShelves ? (
+                <main className="space-y-9">
+                  {shelfGroups.map((group) => (
+                    <section key={group.key || '__ungrouped'} className="shelf-section">
+                      <div className="flex items-baseline justify-between gap-3 mb-4">
+                        <div className="flex items-baseline gap-2.5 min-w-0">
+                          <h3 className="m-0 text-[19px] sm:text-[21px] font-semibold tracking-[-0.02em] text-[var(--vs-ink)] truncate">
+                            {group.label}
+                          </h3>
+                          <span className="text-[12px] text-[var(--vs-ink-3)] tabular-nums shrink-0">
+                            {group.items.length} 部
+                          </span>
+                        </div>
+                        {group.key && (
+                          <button
+                            type="button"
+                            onClick={() => selectCollection(group.key)}
+                            className="inline-flex items-center gap-0.5 text-[13px] font-medium text-[var(--vs-ink-2)] hover:text-[var(--vs-ink)] bg-transparent border-0 p-0 cursor-pointer shrink-0"
+                          >
+                            <span>查看全部</span>
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
-                      {group.key && (
-                        <button
-                          type="button"
-                          onClick={() => selectCollection(group.key)}
-                          className="inline-flex items-center gap-0.5 text-[13px] font-medium text-[var(--vs-accent)] hover:opacity-80 bg-transparent border-0 p-0 cursor-pointer shrink-0"
-                        >
-                          <span>查看全部</span>
-                          <ChevronRight className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                    <div className="shelf-track grid grid-flow-col auto-cols-[78vw] sm:auto-cols-[310px] lg:auto-cols-[360px] gap-4 sm:gap-5 overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
-                      {group.items.map(({ film, index }) => (
-                        <VideoCard
-                          key={film.id}
-                          film={film}
-                          index={index}
-                          collectionLabel={film.collection ? data.collections[film.collection] || '' : ''}
-                          hidden={false}
-                          onWatch={handleWatch}
-                          onWarm={warmPlayerBundle}
-                          onSelectCollection={selectCollection}
-                        />
-                      ))}
-                    </div>
-                  </section>
-                ))}
-              </main>
-            ) : (
-              <main className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 lg:gap-6">
-                {data.films.map((film, idx) => (
-                  <VideoCard
-                    key={film.id}
-                    film={film}
-                    index={idx}
-                    collectionLabel={film.collection ? data.collections[film.collection] || '' : ''}
-                    hidden={!visibleMap[idx]}
-                    onWatch={handleWatch}
-                    onWarm={warmPlayerBundle}
-                    onSelectCollection={selectCollection}
-                  />
-                ))}
-              </main>
+                      <div className="shelf-track grid grid-flow-col auto-cols-[78vw] sm:auto-cols-[310px] lg:auto-cols-[360px] gap-5 sm:gap-6 overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
+                        {group.items.map(({ film, index }) => (
+                          <VideoCard
+                            key={film.id}
+                            film={film}
+                            index={index}
+                            collectionLabel={film.collection ? data.collections[film.collection] || '' : ''}
+                            hidden={false}
+                            onWatch={handleWatch}
+                            onWarm={warmPlayerBundle}
+                            onSelectCollection={selectCollection}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  ))}
+                </main>
+              ) : (
+                <main className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-8">
+                  {data.films.map((film, idx) => (
+                    <VideoCard
+                      key={film.id}
+                      film={film}
+                      index={idx}
+                      collectionLabel={film.collection ? data.collections[film.collection] || '' : ''}
+                      hidden={!visibleMap[idx]}
+                      onWatch={handleWatch}
+                      onWarm={warmPlayerBundle}
+                      onSelectCollection={selectCollection}
+                    />
+                  ))}
+                </main>
+              )
             )}
 
-            {visibleCount === 0 && data.films.length > 0 && (
+            {!showPortfolioOverview && visibleCount === 0 && data.films.length > 0 && (
               <div
                 id="galleryEmpty"
-                className="my-14 py-12 px-6 text-center rounded-[20px] bg-[var(--vs-surface)] border border-[var(--vs-border)] text-[var(--vs-ink-3)]"
+                className="my-14 py-12 px-6 text-center rounded-[18px] bg-[var(--vs-surface)] border border-[var(--vs-border)] text-[var(--vs-ink-3)]"
               >
                 <p className="m-0 text-[15px] font-medium text-[var(--vs-ink)]">未找到匹配的视频或章节</p>
                 <button
@@ -449,10 +570,10 @@ export const App: React.FC<AppProps> = ({ data }) => {
               </div>
             )}
 
-            {/* Credits Footer */}
+            {/* Unified Credits Footer (aligned to the exact 1280px shell) */}
             {data.credits.length > 0 && (
               <footer className="credits mt-14 pt-6 border-t border-[var(--vs-border)] text-[13px] text-[var(--vs-ink-3)] space-y-1">
-                <h2 className="m-0 mb-2 text-[14px] font-semibold text-[var(--vs-ink)]">致谢 / Credits</h2>
+                <h2 className="m-0 mb-2 text-[13px] font-semibold text-[var(--vs-ink-2)]">致谢 / Credits</h2>
                 {data.credits.map((line, i) => (
                   <p key={i} className="m-0 leading-relaxed">
                     {line}
@@ -467,7 +588,7 @@ export const App: React.FC<AppProps> = ({ data }) => {
             {mobileSearchOpen ? (
               <div className="px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-2 pointer-events-auto">
                 <Glass className="lg-mobile-searchbar flex items-center gap-2.5 h-14 px-4 rounded-full">
-                  <Search className="w-4.5 h-4.5 text-[var(--vs-accent)] shrink-0" />
+                  <Search className="w-4.5 h-4.5 text-[var(--vs-ink-2)] shrink-0" />
                   <input
                     ref={mobileSearchRef}
                     id="mobileSearchInput"
@@ -495,7 +616,7 @@ export const App: React.FC<AppProps> = ({ data }) => {
                       setSearchQuery('');
                       setMobileSearchOpen(false);
                     }}
-                    className="text-[14px] font-semibold text-[var(--vs-accent)] bg-transparent border-0 cursor-pointer shrink-0 pl-1"
+                    className="text-[14px] font-semibold text-[var(--vs-ink)] bg-transparent border-0 cursor-pointer shrink-0 pl-1"
                   >
                     取消
                   </button>
@@ -509,10 +630,10 @@ export const App: React.FC<AppProps> = ({ data }) => {
                     onClick={() => {
                       setActiveTab('home');
                       setMobileSheet(null);
-                      pageRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                      selectCollection('');
                     }}
                     icon={<Film className="w-5.5 h-5.5" />}
-                    label="片库"
+                    label={hasPortfolio ? '作品' : '片库'}
                   />
                   {hasCollections && (
                     <TabbarLink
@@ -577,6 +698,7 @@ export const App: React.FC<AppProps> = ({ data }) => {
         films={data.films}
         routes={data.routes}
         activeRequest={activePlayback}
+        accentColor={brandAccent || undefined}
         onClose={handleClosePlayer}
       />
     </KonstaApp>

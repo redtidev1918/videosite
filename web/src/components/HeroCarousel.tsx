@@ -106,7 +106,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mb-2.5 text-[12px] font-medium text-white/75">
                       {groupLabel && (
                         <span className="inline-flex items-center gap-1.5 text-white/95">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#7c75ff]" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--vs-accent)]" />
                           {groupLabel}
                         </span>
                       )}
