@@ -53,19 +53,51 @@
     for (const menu of routes) menu.open = false;
   });
 
+  const dockRoutesTab = document.querySelector('#dockRoutesTab');
+  if (dockRoutesTab) {
+    dockRoutesTab.hidden = !document.querySelector('header .routes a');
+  }
+
   const lines = [...dialog.querySelectorAll('.routes a')].map(link => [link, link.href]);
   const close = dialog.querySelector('.toolbar button');
   const buttons = document.querySelectorAll('[data-watch]');
+  const heroWatchButtons = document.querySelectorAll('[data-hero-watch]');
+  const collectionNav = document.querySelector('.collections.lg-segmented');
+  const segPill = collectionNav?.querySelector('.lg-seg-pill');
   const collectionLinks = [...document.querySelectorAll('.collections a')];
   const articles = [...document.querySelectorAll('article[data-collection]')];
+  const heroShowcase = document.querySelector('#heroShowcase');
   const searchInput = document.querySelector('#gallerySearch');
+  const mobileSearchInput = document.querySelector('#mobileSearchInput');
   const emptyHint = document.querySelector('#galleryEmpty');
   const countBadge = document.querySelector('#galleryCount');
 
-  // --- 2. Collection filter + instant client-side search ---
+  // --- 2. Pointer-tracking Liquid Glass specular sheen ---
+  document.addEventListener('pointermove', event => {
+    const glass = event.target?.closest?.('.lg-glass');
+    if (!glass) return;
+    const rect = glass.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    glass.style.setProperty('--mx', `${Math.round(event.clientX - rect.left)}px`);
+    glass.style.setProperty('--my', `${Math.round(event.clientY - rect.top)}px`);
+  }, {passive: true});
+
+  // --- 3. Sliding Liquid Glass Pill on Segmented Collections ---
+  function positionSegPill() {
+    if (!collectionNav || !segPill) return;
+    const active = collectionLinks.find(l => l.hasAttribute('aria-current'));
+    if (!active) { segPill.classList.remove('is-ready'); return; }
+    segPill.style.width = active.offsetWidth + 'px';
+    segPill.style.transform = `translateX(${active.offsetLeft}px)`;
+    segPill.classList.add('is-ready');
+  }
+
+  // --- 4. Collection filter + instant search (desktop & mobile synced) ---
   let activeHash = '';
+  let searchQuery = '';
+
   function applyFilters() {
-    const query = (searchInput?.value || '').trim().toLowerCase();
+    const query = searchQuery.trim().toLowerCase();
     let visible = 0;
     for (const article of articles) {
       const inCollection = !activeHash || article.dataset.collection === activeHash.slice(1);
@@ -74,12 +106,20 @@
       article.hidden = !show;
       if (show) visible++;
     }
+    if (heroShowcase) heroShowcase.hidden = Boolean(activeHash || query);
     if (emptyHint) emptyHint.hidden = visible > 0 || articles.length === 0;
     if (countBadge) {
       countBadge.textContent = (activeHash || query)
         ? `${visible} / ${articles.length} 部视频`
         : `${articles.length} 部视频`;
     }
+  }
+
+  function setSearchValue(val, source) {
+    searchQuery = val || '';
+    if (searchInput && source !== searchInput) searchInput.value = searchQuery;
+    if (mobileSearchInput && source !== mobileSearchInput) mobileSearchInput.value = searchQuery;
+    applyFilters();
   }
 
   function showCollection() {
@@ -91,37 +131,244 @@
     }
     for (const link of document.querySelectorAll('header .routes a')) link.hash = activeHash;
     applyFilters();
+    requestAnimationFrame(positionSegPill);
   }
   window.addEventListener('hashchange', showCollection);
-  searchInput?.addEventListener('input', applyFilters);
+  window.addEventListener('resize', () => { positionSegPill(); positionDockLens(); }, {passive: true});
+  searchInput?.addEventListener('input', () => setSearchValue(searchInput.value, searchInput));
+  mobileSearchInput?.addEventListener('input', () => setSearchValue(mobileSearchInput.value, mobileSearchInput));
   showCollection();
 
-  // --- 3. Sticky frosted glass header auto-hide on scroll ---
+  // --- 5. Hero Showcase Carousel (auto-advance + dots + touch swipe) ---
+  (() => {
+    if (!heroShowcase) return;
+    const slides = [...heroShowcase.querySelectorAll('.hero-slide')];
+    const dots = [...heroShowcase.querySelectorAll('.hero-dot')];
+    if (slides.length <= 1) return;
+    let cur = 0;
+    let timer = 0;
+
+    function go(idx) {
+      cur = (idx + slides.length) % slides.length;
+      slides.forEach((s, i) => s.classList.toggle('is-active', i === cur));
+      dots.forEach((d, i) => d.classList.toggle('is-active', i === cur));
+    }
+    function arm() {
+      clearInterval(timer);
+      timer = setInterval(() => {
+        if (!document.hidden && !dialog.open && !heroShowcase.hidden) go(cur + 1);
+      }, 6000);
+    }
+    dots.forEach((dot, i) => {
+      dot.addEventListener('click', () => { go(i); arm(); });
+    });
+    let sx = 0;
+    heroShowcase.addEventListener('pointerdown', e => { sx = e.clientX; }, {passive: true});
+    heroShowcase.addEventListener('pointerup', e => {
+      const dx = e.clientX - sx;
+      if (Math.abs(dx) > 42) { go(cur + (dx < 0 ? 1 : -1)); arm(); }
+    }, {passive: true});
+    arm();
+  })();
+
+  // --- 6. iOS Large Title scroll collapse ---
   if (header) {
-    let lastY = window.scrollY;
     let ticking = false;
     window.addEventListener('scroll', () => {
       if (ticking) return;
       ticking = true;
       requestAnimationFrame(() => {
         ticking = false;
-        const y = window.scrollY;
-        const menuOpen = !!header.querySelector('.routes[open]');
-        const searchFocused = searchInput && document.activeElement === searchInput;
-        if (y < 64 || menuOpen || searchFocused || dialog.open) {
-          header.classList.remove('is-hidden');
-        } else if (y > lastY + 8) {
-          header.classList.add('is-hidden');
-        } else if (y < lastY - 8) {
-          header.classList.remove('is-hidden');
-        }
-        header.classList.toggle('is-scrolled', y > 8);
-        lastY = y;
+        header.classList.toggle('is-scrolled', window.scrollY > 12);
       });
     }, {passive: true});
   }
 
-  // --- 4. Storage helpers & media origin failover memory ---
+  // --- 7. Mobile iOS 26 Floating Liquid Glass Dock + Drag Lens + Bottom Sheet ---
+  const dockPill = document.querySelector('#lgDockPill');
+  const dockLens = document.querySelector('#lgDockLens');
+  const dockRow = document.querySelector('#lgDockRow');
+  const dockSearchBtn = document.querySelector('#dockSearchBtn');
+  const dockSearchBar = document.querySelector('#lgDockSearchBar');
+  const dockSearchCancel = document.querySelector('#dockSearchCancel');
+  const sheetBackdrop = document.querySelector('#lgSheetBackdrop');
+  const sheetEl = document.querySelector('#lgSheet');
+  const sheetTitle = document.querySelector('#lgSheetTitle');
+  const sheetBody = document.querySelector('#lgSheetBody');
+  const sheetClose = document.querySelector('#lgSheetClose');
+
+  function visibleDockTabs() {
+    return dockPill ? [...dockPill.querySelectorAll('.lg-dock-tab:not([hidden])')] : [];
+  }
+
+  function positionDockLens(activeBtn) {
+    if (!dockPill || !dockLens) return;
+    const tabs = visibleDockTabs();
+    const target = activeBtn || tabs.find(t => t.classList.contains('is-active')) || tabs[0];
+    if (!target || !target.offsetWidth) return;
+    dockLens.style.width = target.offsetWidth + 'px';
+    dockLens.style.setProperty('--lens-x', target.offsetLeft + 'px');
+    dockLens.style.transform = `translateX(${target.offsetLeft}px)`;
+  }
+
+  function setDockActive(name) {
+    const tabs = visibleDockTabs();
+    let chosen = null;
+    for (const tab of tabs) {
+      const match = tab.dataset.dockTab === name;
+      tab.classList.toggle('is-active', match);
+      if (match) chosen = tab;
+    }
+    positionDockLens(chosen);
+  }
+
+  function closeSheet() {
+    if (!sheetBackdrop || sheetBackdrop.hidden) return;
+    sheetBackdrop.hidden = true;
+    sheetEl.style.transform = '';
+    setDockActive('home');
+  }
+
+  function openSheet(mode) {
+    if (!sheetBackdrop || !sheetBody || !sheetTitle) return;
+    sheetBody.innerHTML = '';
+    if (mode === 'collections') {
+      sheetTitle.textContent = '选择作品分组';
+      for (const link of collectionLinks) {
+        const a = document.createElement('a');
+        a.href = link.getAttribute('href') || '#';
+        a.className = 'lg-sheet-item' + (link.hasAttribute('aria-current') ? ' is-active' : '');
+        a.textContent = link.textContent;
+        a.onclick = () => { closeSheet(); };
+        sheetBody.append(a);
+      }
+    } else if (mode === 'routes') {
+      sheetTitle.textContent = '切换访问线路';
+      for (const node of document.querySelectorAll('header .routes div > *')) {
+        if (node.tagName === 'A') {
+          const a = document.createElement('a');
+          a.href = node.href;
+          a.className = 'lg-sheet-item';
+          a.textContent = node.textContent;
+          sheetBody.append(a);
+        } else {
+          const div = document.createElement('div');
+          div.className = 'lg-sheet-item is-active';
+          div.textContent = node.textContent;
+          sheetBody.append(div);
+        }
+      }
+    }
+    sheetBackdrop.hidden = false;
+  }
+
+  function activateDockTab(name) {
+    setDockActive(name);
+    if (name === 'home') {
+      closeSheet();
+      window.scrollTo({top: 0, behavior: 'smooth'});
+    } else if (name === 'collections' || name === 'routes') {
+      openSheet(name);
+    }
+  }
+
+  if (dockPill && dockLens) {
+    requestAnimationFrame(() => positionDockLens());
+    let dragActive = false;
+    let dragged = false;
+    let startX = 0;
+    let hoveredTab = null;
+
+    dockPill.addEventListener('pointerdown', event => {
+      const tabs = visibleDockTabs();
+      if (!tabs.length) return;
+      dragActive = true;
+      dragged = false;
+      startX = event.clientX;
+      hoveredTab = event.target.closest('.lg-dock-tab');
+      try { dockPill.setPointerCapture(event.pointerId); } catch { /* Ignore */ }
+    });
+
+    dockPill.addEventListener('pointermove', event => {
+      if (!dragActive) return;
+      const tabs = visibleDockTabs();
+      if (tabs.length < 2) return;
+      const rect = dockPill.getBoundingClientRect();
+      if (!dragged && Math.abs(event.clientX - startX) > 6) {
+        dragged = true;
+        dockLens.classList.add('is-dragging');
+      }
+      if (!dragged) return;
+      const pad = 5;
+      const lensW = dockLens.offsetWidth || (rect.width - pad * 2) / tabs.length;
+      const rawX = event.clientX - rect.left - lensW / 2;
+      const clampedX = Math.max(pad, Math.min(rect.width - pad - lensW, rawX));
+      dockLens.style.setProperty('--lens-x', clampedX + 'px');
+      dockLens.style.transform = `translateX(${clampedX}px) scaleX(1.06) scaleY(.95)`;
+      // Highlight tab under finger
+      const rel = Math.max(0, Math.min(0.999, (event.clientX - rect.left - pad) / Math.max(1, rect.width - pad * 2)));
+      const idx = Math.floor(rel * tabs.length);
+      hoveredTab = tabs[idx];
+      tabs.forEach((t, i) => t.classList.toggle('is-active', i === idx));
+    });
+
+    const endDockDrag = () => {
+      if (!dragActive) return;
+      dragActive = false;
+      dockLens.classList.remove('is-dragging');
+      const target = hoveredTab || visibleDockTabs().find(t => t.classList.contains('is-active'));
+      if (target) activateDockTab(target.dataset.dockTab);
+      else positionDockLens();
+    };
+    dockPill.addEventListener('pointerup', endDockDrag);
+    dockPill.addEventListener('pointercancel', () => {
+      dragActive = false;
+      dockLens.classList.remove('is-dragging');
+      positionDockLens();
+    });
+  }
+
+  // Mobile Search Orb -> Floating Liquid Glass Search Bar
+  dockSearchBtn?.addEventListener('click', () => {
+    if (!dockRow || !dockSearchBar) return;
+    dockRow.hidden = true;
+    dockSearchBar.hidden = false;
+    mobileSearchInput?.focus();
+  });
+  dockSearchCancel?.addEventListener('click', () => {
+    setSearchValue('', mobileSearchInput);
+    if (dockSearchBar) dockSearchBar.hidden = true;
+    if (dockRow) dockRow.hidden = false;
+    requestAnimationFrame(() => positionDockLens());
+  });
+
+  // Bottom sheet dismiss (backdrop click, close button, swipe down)
+  sheetClose?.addEventListener('click', closeSheet);
+  sheetBackdrop?.addEventListener('click', e => { if (e.target === sheetBackdrop) closeSheet(); });
+  if (sheetEl) {
+    let sy = 0, dy = 0, pulling = false;
+    sheetEl.addEventListener('pointerdown', e => {
+      if (sheetBody?.scrollTop > 0) return;
+      pulling = true; sy = e.clientY; dy = 0;
+      sheetEl.style.transition = 'none';
+    });
+    sheetEl.addEventListener('pointermove', e => {
+      if (!pulling) return;
+      dy = Math.max(0, e.clientY - sy);
+      if (dy > 0) sheetEl.style.transform = `translateY(${dy}px)`;
+    });
+    const releaseSheet = () => {
+      if (!pulling) return;
+      pulling = false;
+      sheetEl.style.transition = '';
+      if (dy > 80) closeSheet();
+      else sheetEl.style.transform = '';
+    };
+    sheetEl.addEventListener('pointerup', releaseSheet);
+    sheetEl.addEventListener('pointercancel', releaseSheet);
+  }
+
+  // --- 8. Storage helpers & media origin failover memory ---
   const storage = 'videosite.' + location.pathname + '.';
   const qualityKey = storage + 'quality';
   const badHostKey = storage + 'bad_hosts_v1';
@@ -144,7 +391,7 @@
     } catch { /* Ignore */ }
   }
 
-  // --- 5. Progressive HD WebP cover sharpening (pauses while player is open) ---
+  // --- 9. Progressive HD WebP cover sharpening (pauses while player is open) ---
   (() => {
     const pending = new Set();
     const inflight = new Map();
@@ -267,7 +514,7 @@
     };
   })();
 
-  // --- 6. Lazy hls.js loader & bandwidth estimate ---
+  // --- 10. Lazy hls.js loader & bandwidth estimate ---
   let hlsBundle;
   function warm() {
     if (hlsBundle) return hlsBundle;
@@ -293,7 +540,7 @@
     return 6000000;
   }
 
-  // --- 7. SVG icon helpers & time formatting ---
+  // --- 11. SVG icons & time formatting ---
   const ICONS = {
     play: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.4v13.2c0 .9 1 1.4 1.7.9l10.2-6.6c.7-.4.7-1.4 0-1.8L9.7 4.5C9 4 8 4.5 8 5.4z"/></svg>',
     pause: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.4"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.4"/></svg>',
@@ -326,9 +573,48 @@
     if (event.target === dialog) close.click();
   };
 
-  // --- 8. Main Player Dialog Controller ---
+  // --- 12. Mobile Full-Sheet Swipe-Down-to-Dismiss Gesture on Player ---
+  const playerGrabber = document.querySelector('#playerGrabber');
+  const playerToolbar = dialog.querySelector('.toolbar');
+  const playerDrawer = document.querySelector('#playerDrawer');
+  const playerDrawerMeta = document.querySelector('#playerDrawerMeta');
+  const playerDrawerChapters = document.querySelector('#playerDrawerChapters');
+
+  for (const handle of [playerGrabber, playerToolbar]) {
+    if (!handle) continue;
+    let sy = 0, dy = 0, active = false;
+    handle.addEventListener('pointerdown', e => {
+      if (!matchMedia('(max-width: 767px)').matches) return;
+      if (e.target.closest('button, details, a')) return;
+      active = true; sy = e.clientY; dy = 0;
+      dialog.style.transition = 'none';
+      try { handle.setPointerCapture(e.pointerId); } catch { /* Ignore */ }
+    });
+    handle.addEventListener('pointermove', e => {
+      if (!active) return;
+      dy = Math.max(0, e.clientY - sy);
+      if (dy > 0) {
+        const scale = Math.max(0.92, 1 - dy / 1600);
+        dialog.style.transform = `translateY(${dy}px) scale(${scale})`;
+        dialog.style.opacity = String(Math.max(0.45, 1 - dy / 420));
+      }
+    });
+    const finishPull = () => {
+      if (!active) return;
+      active = false;
+      dialog.style.transition = '';
+      dialog.style.transform = '';
+      dialog.style.opacity = '';
+      if (dy > 95) close.click();
+    };
+    handle.addEventListener('pointerup', finishPull);
+    handle.addEventListener('pointercancel', finishPull);
+  }
+
+  // --- 13. Main Player Dialog Controller ---
   async function openFilm(index, start, paused = false) {
     if (dialog.open) return;
+    closeSheet();
     const panel = panels[index];
     const video = panel.querySelector('video');
     const {playlist, mp4, step} = video.dataset;
@@ -364,6 +650,46 @@
       ambient.style.backgroundImage = posterUrl ? `url("${posterUrl}")` : '';
     }
 
+    // Populate inline chapter drawer (uses data-seek, not data-start)
+    let drawerPills = [];
+    if (playerDrawer && playerDrawerChapters) {
+      playerDrawerChapters.innerHTML = '';
+      if (chapters.length) {
+        playerDrawer.hidden = false;
+        if (playerDrawerMeta) playerDrawerMeta.textContent = `${chapters.length} 个章节 · 下拉顶部可关闭`;
+        drawerPills = chapters.map(ch => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'player-chapter-pill';
+          btn.dataset.seek = String(ch.time);
+          const sp = document.createElement('span');
+          sp.textContent = formatTime(ch.time);
+          btn.append(sp, document.createTextNode(ch.title || '跳转'));
+          btn.onclick = () => {
+            if (Number.isFinite(video.duration)) {
+              video.currentTime = ch.time;
+              position = ch.time;
+              if (video.paused) play();
+              syncProgressUI();
+            }
+          };
+          playerDrawerChapters.append(btn);
+          return {btn, time: ch.time};
+        });
+      } else {
+        playerDrawer.hidden = true;
+      }
+    }
+
+    function syncActiveChapterPill(curSec) {
+      if (!drawerPills.length) return;
+      let activeIdx = -1;
+      for (let i = 0; i < drawerPills.length; i++) {
+        if (drawerPills[i].time <= curSec + 0.5) activeIdx = i;
+      }
+      drawerPills.forEach((p, i) => p.btn.classList.toggle('is-active', i === activeIdx));
+    }
+
     // Poster overlay for zero-flash :has(> video.is-ready) fade-out
     const posterImg = document.createElement('img');
     posterImg.className = 'player-poster';
@@ -373,7 +699,6 @@
     video.classList.remove('is-ready');
     panel.append(posterImg);
 
-    // Status pill
     const status = document.createElement('div');
     status.className = 'play-status';
     status.setAttribute('role', 'status');
@@ -389,7 +714,6 @@
     dialog.querySelector('h2').textContent = panel.dataset.title;
     dialog.showModal();
 
-    // Update alternate route links with exact current state
     function updateLine() {
       for (const [line, base] of lines) {
         const url = new URL(base);
@@ -419,7 +743,6 @@
       }
     }
 
-    // Quality selector (always present in custom bar; preserves check_playback contract)
     const menu = document.createElement('select');
     menu.className = 'film-quality';
     menu.setAttribute('aria-label', '画质');
@@ -430,23 +753,9 @@
     menu.value = read(qualityKey);
     if (!menu.value) menu.value = 'auto';
 
-    // Custom Apple-style HUD controls container
-    let controlsEl = null;
-    let bigPlayBtn = null;
-    let playBtn = null;
-    let muteBtn = null;
-    let volRange = null;
-    let timeEl = null;
-    let progHolder = null;
-    let progBuf = null;
-    let progFill = null;
-    let progThumb = null;
-    let previewEl = null;
-    let previewMeta = null;
-    let rateSel = null;
-    let fullBtn = null;
-    let pipBtn = null;
-    let doubleTapHint = null;
+    let controlsEl = null, bigPlayBtn = null, playBtn = null, muteBtn = null, volRange = null;
+    let timeEl = null, progHolder = null, progBuf = null, progFill = null, progThumb = null;
+    let previewEl = null, previewMeta = null, rateSel = null, fullBtn = null, pipBtn = null, doubleTapHint = null;
 
     function showControls(persist = false) {
       if (!controlsEl) return;
@@ -509,6 +818,7 @@
         progBuf.style.width = Math.min(100, (end / dur) * 100).toFixed(2) + '%';
       }
       timeEl.textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
+      syncActiveChapterPill(cur);
     }
 
     function renderChapterDots() {
@@ -607,7 +917,6 @@
 
       panel.append(bigPlayBtn, doubleTapHint, controlsEl);
 
-      // Button actions
       playBtn.onclick = () => (video.paused ? play() : video.pause());
       for (const skipBtn of controlsEl.querySelectorAll('.vs-skip')) {
         skipBtn.onclick = () => {
@@ -637,7 +946,6 @@
       };
       fullBtn.onclick = () => toggleFullscreen();
 
-      // Click / double-tap video surface
       let lastTapAt = 0;
       let tapTimer = 0;
       video.addEventListener('click', event => {
@@ -675,13 +983,11 @@
         }
       }, {signal});
 
-      // Hover / pointer activity keeps HUD responsive
       panel.addEventListener('pointermove', () => showControls(), {signal, passive: true});
       panel.addEventListener('pointerleave', () => {
         if (!video.paused && !scrubbing) panel.classList.remove('is-controls-visible');
       }, {signal});
 
-      // Desktop hover + Mobile touch drag scrub preview (1280x720 8x8 sprite)
       const stepSec = Number(step) || 1;
       const previewSpriteUrl = playlist.replace('index.m3u8', 'preview.jpg');
 
@@ -760,7 +1066,6 @@
       }
     }
 
-    // Close handler
     close.onclick = () => {
       lifecycle.abort();
       remember();
@@ -768,6 +1073,8 @@
       clearTimeout(timer);
       clearTimeout(idleTimer);
       dialog.onkeydown = null;
+      dialog.style.transform = '';
+      dialog.style.opacity = '';
       destroyHls();
       video.pause();
       video.removeAttribute('src');
@@ -782,12 +1089,12 @@
       doubleTapHint?.remove();
       panel.classList.remove('is-controls-visible');
       panel.hidden = true;
+      if (playerDrawer) playerDrawer.hidden = true;
       if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
       dialog.close();
       window.__setCoverSharpenPaused?.(false);
     };
 
-    // Load hls.js lazily (with 12s timeout fallback to native)
     const HlsClass = await Promise.race([warm(), new Promise(resolve => {
       timer = setTimeout(() => resolve(null), 12000);
     })]);
@@ -800,7 +1107,6 @@
     if (canHlsJs) {
       mountControls();
     } else {
-      // Native fallback mode (e.g., hls.min.js unavailable or legacy iOS Safari without MSE/MMS)
       video.controls = true;
       video.preload = 'auto';
       nativeHlsMode = canNativeHls;
@@ -940,7 +1246,6 @@
     const on = (event, handler) => video.addEventListener(event, handler, {signal});
 
     on('error', () => {
-      // Only trigger recover on direct native/MP4 video errors; hls.js handles MSE errors itself.
       if (!hlsInst) recover();
     });
 
@@ -1046,8 +1351,13 @@
       button.addEventListener(event, warm, {once: true, passive: true});
     }
   }
+  for (const button of heroWatchButtons) {
+    button.onclick = () => openFilm(Number(button.dataset.heroWatch));
+    for (const event of ['pointerenter', 'focus', 'touchstart']) {
+      button.addEventListener(event, warm, {once: true, passive: true});
+    }
+  }
 
-  // Warm hls.js on idle desktop connections without fetching media bytes.
   if (matchMedia('(min-width: 960px) and (pointer: fine)').matches &&
       !navigator.connection?.saveData && 'requestIdleCallback' in window) {
     window.addEventListener('load', () => requestIdleCallback(() => {
@@ -1055,7 +1365,6 @@
     }, {timeout: 1200}), {once: true});
   }
 
-  // Deep-link playback restore (?video=...&t=...&paused=1#collection)
   const params = new URLSearchParams(location.search);
   const legacy = params.get('film');
   const film = params.has('video')
@@ -1069,7 +1378,6 @@
     history.replaceState(null, '', location.pathname + (query ? '?' + query : '') + location.hash);
   }
 
-  // Register lightweight shell + cover Service Worker (subpath-safe relative URL).
   if ('serviceWorker' in navigator && /^https?:$/i.test(location.protocol)) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
