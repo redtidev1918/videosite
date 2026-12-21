@@ -78,7 +78,7 @@ with sync_playwright() as pw:
             failed = True
             error_message = str(error)
         cached = page.evaluate("""performance.getEntriesByType('resource').filter(
-            e=>e.name.includes('/vendor/') && e.transferSize===0 && e.decodedBodySize>0).length""")
+            e=>e.name.includes('/media/app/chunks/') && e.transferSize===0 && e.decodedBodySize>0).length""")
         print(json.dumps(dict(browser=browser.version, channel=channel, profile=profile, warm=warm, cached=cached,
                               video=int(i), error=error_message, home=home, total=sum(sizes), metrics=page.evaluate("window.m"),
                               mp4=any(".mp4" in p for p in paths))), flush=True)

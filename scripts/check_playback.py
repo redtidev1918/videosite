@@ -18,7 +18,7 @@ def check(browser, mode):
     if mode == "fallback":
         page.route("**/*.m3u8", lambda r: r.fulfill(status=404))
     if mode == "native":
-        page.route("**/hls.min.js", lambda r: r.abort())
+        page.route("**/hls*.js*", lambda r: r.abort())
     page.goto(URL)
     assert not any(p.endswith((".ts",".mp4",".m3u8")) for p in requests)
 
@@ -54,11 +54,14 @@ def check(browser, mode):
             # cursor position coincides with the video centre.
             page.locator("video:visible").hover(position={"x":40,"y":40})
             page.locator("video:visible").hover(position={"x":80,"y":90})
-            page.locator(".vs-progress-holder").hover()
-            page.locator(".seek-preview").wait_for(state="visible")
-            assert page.locator(".seek-preview").evaluate("""async el => {
+            page.locator(".art-control-progress").hover()
+            page.locator(".art-control-thumbnails").wait_for(state="visible")
+            assert page.locator(".art-control-thumbnails").evaluate("""async el => {
+                const raw = el.style.backgroundImage || "";
+                const match = raw.match(/url\\(["']?([^"')]+)["']?\\)/);
+                if (!match) return false;
                 const img = new Image();
-                img.src = el.style.backgroundImage.slice(5,-2);
+                img.src = match[1];
                 await img.decode();
                 return img.width===1280 && img.height===720;
             }""")

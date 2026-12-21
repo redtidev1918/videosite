@@ -89,7 +89,7 @@ def main():
     p.add_argument("--id")
     p.add_argument("--title")
     p.add_argument("--faststart", action="store_true", help="losslessly move moov before mdat if needed")
-    for name in ("doctor", "verify", "package"):
+    for name in ("doctor", "verify", "package", "build-ui"):
         commands.add_parser(name)
     for name in ("plan", "build"):
         p = commands.add_parser(name)
@@ -109,16 +109,19 @@ def main():
         return add(a)
     if a.cmd == "doctor":
         print("Python", sys.version.split()[0])
-        for tool in ("ffmpeg", "ffprobe", "uv", "node", "npx"):
+        for tool in ("ffmpeg", "ffprobe", "uv", "node", "npm", "npx"):
             print(tool, bool(shutil.which(tool)))
+        print("web/node_modules", (ROOT / "web" / "node_modules").is_dir())
         for module in ("playwright", "RangeHTTPServer"):
             print(module, bool(importlib.util.find_spec(module)))
         return
 
     from media_build import plan, require
-    from site_package import DIST, activate, package, validate_dist
+    from site_package import DIST, activate, ensure_ui_built, package, validate_dist
 
-    if a.cmd in ("plan", "build"):
+    if a.cmd == "build-ui":
+        ensure_ui_built(force=True)
+    elif a.cmd in ("plan", "build"):
         plan(a, a.cmd == "build")
         if a.cmd == "build" and not a.dry_run:
             package()

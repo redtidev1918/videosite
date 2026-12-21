@@ -39,8 +39,8 @@ def test():
         path = unquote(urlsplit(url).path[len(urlsplit(base).path):])
         if path in ("", "index.html"):
             return route.fulfill(body=render(reordered if base == sites[2] else data, root), content_type="text/html")
-        src = Path(path) if path in ("media/player.js", "media/gallery.css") else root / path
-        if not src.resolve().is_relative_to(root.resolve()) and path not in ("media/player.js", "media/gallery.css"):
+        src = root / path
+        if not src.resolve().is_relative_to(root.resolve()):
             return route.abort()
         return route.fulfill(path=src) if src.is_file() else route.abort()
 
@@ -62,7 +62,8 @@ def test():
             assert set(links.evaluate_all("ls=>ls.map(l=>l.href)")) == {
                 target + f"?film={len(data['films']) - 1 if i == 2 else 0}&video={data['films'][0]['id']}&t=3.00&paused=1#sample" for target in targets}
             if i + 1 < len(sites):
-                page.click(f'dialog a[href^="{sites[i + 1]}"]')
+                with page.expect_navigation(wait_until="load"):
+                    page.click(f'dialog a[href^="{sites[i + 1]}"]')
             else:
                 page.keyboard.press("Escape")
                 assert page.locator("dialog[open] .routes:not([open])").count() == 1

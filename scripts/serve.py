@@ -11,6 +11,9 @@ from RangeHTTPServer import RangeRequestHandler
 
 class Site(RangeRequestHandler):
     extensions_map = {**RangeRequestHandler.extensions_map,
+                      ".js": "text/javascript; charset=utf-8",
+                      ".mjs": "text/javascript; charset=utf-8",
+                      ".css": "text/css; charset=utf-8",
                       ".ts": "video/mp2t", ".m3u8": "application/vnd.apple.mpegurl",
                       ".webp": "image/webp", ".webmanifest": "application/manifest+json"}
 

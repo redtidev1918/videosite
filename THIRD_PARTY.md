@@ -2,11 +2,23 @@
 
 The [MIT license](LICENSE) covers original videosite code. Retain the third-party notices when copying the gallery. 用户提供的媒体和以下第三方组件各自保留原有权利与许可。
 
-## Included in source and static exports
+## Frontend UI, player & PWA (`web/` → static exports)
 
-[hls.js 1.7.5](https://github.com/video-dev/hls.js) (`hls.light.min.js`) provides adaptive HLS playback over Media Source Extensions (MSE) and ManagedMediaSource. See the original [Apache 2.0 license](vendor/hlsjs/LICENSE). The file is served locally.
+The frontend shell in `web/` is built with Vite into static assets under `media/app/` (with `artplayer` and `hls.js` code-split into lazy-loaded chunks):
 
-## Installed separately
+| Component | Purpose | License |
+| --- | --- | --- |
+| [React](https://react.dev/) | UI runtime | MIT |
+| [Konsta UI 5](https://konstaui.com/) | iOS 26 Liquid Glass & mobile UI primitives (`Glass`, `Navbar`, `Tabbar`, `ToolbarPane`, `Segmented`) | MIT |
+| [Tailwind CSS v4](https://tailwindcss.com/) | Utility CSS & design tokens | MIT |
+| [Vaul](https://vaul.emilkowal.ski/) | iOS spring-physics Bottom Sheets & swipe-to-dismiss drawers | MIT |
+| [Swiper 14](https://swiperjs.com/) | Hardware-accelerated Hero carousel | MIT |
+| [Artplayer 5](https://artplayer.org/) | HTML5 video player UI, mobile touch gestures, thumbnails & chapters | MIT |
+| [hls.js 1.7.5](https://github.com/video-dev/hls.js) (`hls.light.mjs`) | Adaptive HLS playback over Media Source Extensions (MSE) and ManagedMediaSource | Apache-2.0 |
+| [Workbox 7 / vite-plugin-pwa](https://developer.chrome.com/docs/workbox/) | Declarative Service Worker & bounded cover image caching | MIT |
+| [Lucide React](https://lucide.dev/) | Vector icons | ISC |
+
+## Installed separately (build, preview & tests)
 
 | Component | Purpose | License |
 | --- | --- | --- |

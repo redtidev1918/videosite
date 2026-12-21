@@ -1,7 +1,9 @@
 """Explicit static assets only. Archive each checked package before local activation."""
+import os
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
@@ -10,8 +12,51 @@ from media_build import WORK, assemble, config, key, public, read, require, safe
 
 DIST = Path("dist")
 ARCHIVE = WORK/"releases"
-VENDOR = [
-    "vendor/hlsjs/" + p for p in ("LICENSE", "hls.min.js")]
+WEB_DIR = Path("web")
+WEB_DIST = WEB_DIR/"dist"
+
+
+def ui_sources():
+    paths = [WEB_DIR/"package.json", WEB_DIR/"vite.config.ts", WEB_DIR/"tsconfig.json"]
+    src_dir = WEB_DIR/"src"
+    if src_dir.is_dir():
+        paths.extend(p for p in src_dir.rglob("*") if p.is_file())
+    return [p for p in paths if p.is_file()]
+
+
+def ensure_ui_built(force=False):
+    """Build web/ via Vite if missing or stale."""
+    entries = [WEB_DIST/"app.js", WEB_DIST/"app.css", WEB_DIST/"sw.js"]
+    stale = force or not all(p.is_file() for p in entries)
+    if not stale:
+        built_at = min(p.stat().st_mtime for p in entries)
+        stale = any(src.stat().st_mtime > built_at for src in ui_sources())
+    if not stale:
+        return
+    require((WEB_DIR/"node_modules").is_dir(),
+            "Install frontend dependencies first: cd web && npm install")
+    npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
+    require(npm, "Install Node.js with npm to build web/")
+    print("Building web/ UI via Vite...", flush=True)
+    subprocess.run([npm, "run", "build"], cwd=WEB_DIR, check=True)
+    require(all(p.is_file() for p in entries), "Vite build did not produce app.js, app.css and sw.js")
+
+
+def copy_ui_assets(pages):
+    """Copy Vite output into media/app/ and root-scoped Workbox SW files into pages/."""
+    app_dest = pages/"media/app"
+    app_dest.mkdir(parents=True, exist_ok=True)
+    for src in sorted(WEB_DIST.rglob("*")):
+        if not src.is_file():
+            continue
+        rel = src.relative_to(WEB_DIST)
+        # Keep sw.js and workbox-*.js at site root so SW scope covers the whole gallery (including /subpath/).
+        if len(rel.parts) == 1 and (rel.name == "sw.js" or re.fullmatch(r"workbox-[a-zA-Z0-9_-]+\.js", rel.name)):
+            shutil.copyfile(src, pages/rel.name)
+        else:
+            dest = app_dest/rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dest)
 
 
 def files(root):
@@ -170,25 +215,21 @@ def retain_hls(pages, release_ids):
 
 
 def package(verify=False):
+    ensure_ui_built()
     data=config()
     WORK.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=WORK) as tmp:
         stage=Path(tmp)/"bundle"
         pages=stage/"pages"
         pages.mkdir(parents=True)
-        for name in VENDOR + ["media/gallery.css", "media/player.js"]:
-            dest=pages/name
-            dest.parent.mkdir(parents=True,exist_ok=True)
-            shutil.copyfile(name,dest)
+        copy_ui_assets(pages)
         for v in data["films"]:
             assemble(data,v,pages)
         retain_hls(pages, data.get("retain_hls_from", []))
         html = render(data, pages)
-        for asset in ("media/player.js", "media/gallery.css"):
+        for asset in ("media/app/app.js", "media/app/app.css"):
             html = html.replace(f'"{asset}"', f'"{asset}?v={sha(pages/asset)[:12]}"')
         (pages/"index.html").write_text(html,"utf8",newline="\n")
-        sw_src = Path("media/sw.js").read_text("utf8").replace("__RELEASE__", data["release"])
-        (pages/"sw.js").write_text(sw_src, "utf8", newline="\n")
         title = str(data.get("title", "Video Gallery"))
         write(pages/"manifest.webmanifest", {
             "name": title,
@@ -196,8 +237,8 @@ def package(verify=False):
             "start_url": "./",
             "scope": "./",
             "display": "standalone",
-            "background_color": "#ffffff",
-            "theme_color": "#ffffff"
+            "background_color": "#f5f6f8",
+            "theme_color": "#f5f6f8"
         })
         duplicate(pages,stage/"workers",skip_mp4=True)
         chunk=data.get("worker_chunk_mib",4)
