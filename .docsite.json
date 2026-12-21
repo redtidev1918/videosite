@@ -1,0 +1,11 @@
+{
+  "repo": "redtidev1918/videosite",
+  "name": "videosite",
+  "emoji": "📘",
+  "description": "videosite 文档中心。内容直接来自仓库里的 Markdown，与代码同步更新。",
+  "branch": "main",
+  "engine": "vitepress",
+  "engineVersion": "1.6.4",
+  "version": 2,
+  "themeKey": "videosite-theme"
+}

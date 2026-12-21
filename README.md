@@ -4,6 +4,8 @@
 
 用本地 MP4 生成静态视频列表。FFmpeg 生成封面、悬停预览图和 HLS，浏览器用本地打包的 Video.js 播放。无需数据库或常驻 Python 服务。
 
+访问[在线文档](https://redtidev1918.github.io/videosite/)。
+
 ## 第一次运行
 
 准备 Python 3.11+、uv、带 libx264 的 FFmpeg 和 ffprobe，确保命令在 PATH 中。开发时使用 FFmpeg 9.0.2。在工程根目录运行以下命令。

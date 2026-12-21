@@ -4,6 +4,8 @@
 
 Turn local MP4 files into a static gallery. FFmpeg builds HLS renditions, posters and seek thumbnails. The site serves Video.js locally and needs no Python server in production. The included player UI is in Chinese.
 
+Read the [documentation site](https://redtidev1918.github.io/videosite/en/).
+
 ## Quick start
 
 Use Python 3.11+, uv and a recent FFmpeg build with libx264 and ffprobe on PATH. Development used FFmpeg 9.0.2. From the project root run
