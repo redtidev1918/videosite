@@ -16,6 +16,13 @@ uv run scripts/check_range.py http://127.0.0.1:8787/ 4
 
 Set SITE_URL to another preview URL including a trailing slash. The browser checks playback, switching, seeking, thumbnails, chapters, resume and fallback. Cross-block testing requires a file larger than one chunk.
 
+### Player & drawer integration invariants
+
+Whenever changing `web/src/components/PlayerSheet.tsx` or `web/src/styles/app.css`, verify these interactions in real Chrome (desktop + mobile UA):
+- **Cross-React-tree click protection**: Because persistent `.player` / `<video>` elements are reparented from `.player-pool` into Vaul `<Drawer.Content>`, React synthetic events bubble along the original Fiber tree. `onPointerDownOutside` and `onInteractOutside` must guard via DOM containment (`dialogRef.current?.contains(target)`) and `document.fullscreenElement`, and `onEscapeKeyDown` must not close the drawer while fullscreen is active.
+- **Control bar auto-hide**: Keep `miniProgressBar: false` in Artplayer and avoid overriding `.art-video-player .art-bottom` `background` or `padding` with `!important` (use `--art-padding` / `--art-bottom-height` CSS variables instead) so `.art-bottom` fades cleanly to `opacity: 0` after ~3–4s of inactivity.
+- **Interaction smoke checks**: Desktop click-to-pause/resume, idle control-bar hide (`opacity: 0`), native fullscreen enter/exit without closing the modal, backdrop click to close; mobile UA tap-to-wake without dismissing the sheet, pause/resume, and fullscreen.
+
 ## Release diagnostics
 
 Run the HTTP probe against a deployed Pages, Workers or static-server URL. Use the matching Pages export as the byte reference, including for complete MP4s that Workers serves as chunks.
